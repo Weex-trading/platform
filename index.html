@@ -381,12 +381,130 @@
     .oh-id { font-family: monospace; font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
     @media (max-width: 640px) { .oh-meta-grid { grid-template-columns: 1fr; gap: 8px; } }
 
+
+    /* === MODERN CLIENT UI & UX UPGRADE (v4) === */
+    body {
+      background:
+        radial-gradient(900px 520px at 12% -10%, rgba(213, 255, 62, 0.08), transparent 60%),
+        radial-gradient(760px 460px at 92% 8%, rgba(14, 203, 129, 0.07), transparent 58%),
+        linear-gradient(180deg, #090c10 0%, #0b0e11 45%, #0d1117 100%);
+      background-attachment: fixed;
+    }
+    .topbar {
+      background: rgba(18, 22, 28, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .card {
+      background: rgba(22, 27, 34, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .bottom-nav {
+      background: rgba(14, 18, 24, 0.90);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    button, .nav-btn, .dur-btn, .td-amt-btn, .oh-pill, .mkt-coin-chip, .pair-row, .td-pair-row {
+      transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    button:active:not(:disabled), .nav-btn:active, .dur-btn:active, .td-amt-btn:active, .oh-pill:active, .mkt-coin-chip:active {
+      transform: scale(0.96);
+    }
+    .btn-loading {
+      position: relative;
+      pointer-events: none;
+      opacity: 0.78 !important;
+    }
+    .btn-loading::after {
+      content: "";
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-left: 8px;
+      vertical-align: -2px;
+      border-radius: 999px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      animation: cnSpin 0.7s linear infinite;
+    }
+    #global-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      background: rgba(9, 12, 16, 0.58);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .loader-card {
+      background: rgba(22, 27, 34, 0.96);
+      border: 1px solid rgba(213, 255, 62, 0.28);
+      border-radius: 16px;
+      padding: 20px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      min-width: 180px;
+      text-align: center;
+    }
+    #global-error-bar {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 160;
+      width: min(560px, calc(100vw - 24px));
+      background: rgba(42, 16, 22, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(246, 70, 93, 0.55);
+      color: #ffd5db;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      font-size: 13px;
+    }
+    .btn-retry {
+      background: var(--red);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
   </style>
 </head>
 <body>
   <div id="cursor-glow" aria-hidden="true"></div>
   <div id="cursor-ripples" aria-hidden="true"></div>
   <div id="cn-toast-stack" aria-live="polite"></div>
+  <div id="global-loader" class="hidden" role="status" aria-live="polite">
+    <div class="loader-card">
+      <div class="wait-spinner" style="margin:0;"></div>
+      <div id="global-loader-text" style="font-size:13px; font-weight:700; color:var(--text);">Loading...</div>
+    </div>
+  </div>
+  <div id="global-error-bar" class="hidden" role="alert">
+    <span id="global-error-text">Connection issue. Please refresh.</span>
+    <button type="button" class="btn-retry" onclick="retryAppRefresh()">↻ Refresh</button>
+  </div>
 
   <!-- ADMIN ACTION MODAL -->
   <div id="admin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -1363,6 +1481,74 @@
     const cloudBase = () => CLOUD_DB_URL.trim().replace(/\/+$/, '');
     const emailKey = (email) => String(email || '').trim().toLowerCase().replace(/[^a-zA-Z0-9]/g, '_');
 
+
+    // === MODERN UX HELPERS (v4) ===
+    let _loaderCount = 0;
+    function showLoader(msg = 'Please wait...') {
+      _loaderCount++;
+      const el = document.getElementById('global-loader');
+      const txt = document.getElementById('global-loader-text');
+      if (txt) txt.textContent = msg;
+      if (el) el.classList.remove('hidden');
+    }
+    function hideLoader() {
+      _loaderCount = Math.max(0, _loaderCount - 1);
+      if (_loaderCount === 0) {
+        const el = document.getElementById('global-loader');
+        if (el) el.classList.add('hidden');
+      }
+    }
+    function showErrorBar(msg) {
+      const bar = document.getElementById('global-error-bar');
+      const txt = document.getElementById('global-error-text');
+      if (txt) txt.textContent = msg || 'Network error occurred. Please refresh.';
+      if (bar) bar.classList.remove('hidden');
+    }
+    function hideErrorBar() {
+      const bar = document.getElementById('global-error-bar');
+      if (bar) bar.classList.add('hidden');
+    }
+    async function retryAppRefresh() {
+      hideErrorBar();
+      showLoader('Refreshing data...');
+      try {
+        await syncAllCloud();
+        await fetchPrices();
+        if (!document.getElementById('client-app').classList.contains('hidden')) {
+          renderClientAll();
+          syncActiveTradeTimer();
+        }
+        if (!document.getElementById('admin-app').classList.contains('hidden')) {
+          renderAdminAll();
+        }
+        showToast('Refreshed', 'Latest data synced successfully.', 'win', 'info');
+      } catch {
+        showErrorBar('Still offline. Please check your internet and click Refresh.');
+      } finally {
+        hideLoader();
+      }
+    }
+    // Instant click visual feedback for every button
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      btn.style.transform = 'scale(0.95)';
+      setTimeout(() => { btn.style.transform = ''; }, 120);
+    }, true);
+    async function withBtnLoading(btn, label, fn) {
+      if (!btn) return fn();
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.classList.add('btn-loading');
+      if (label) btn.textContent = label;
+      try { return await fn(); }
+      finally {
+        btn.disabled = false;
+        btn.classList.remove('btn-loading');
+        btn.innerHTML = orig;
+      }
+    }
+
     function showToast(title, message, type = 'info', soundKind = null) {
       const stack = document.getElementById('cn-toast-stack'); if (!stack) return;
       const toast = document.createElement('div');
@@ -1642,7 +1828,7 @@
         const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('cloud read failed');
         const remote = await res.json();
-        if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; }
+        if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; } hideErrorBar();
         if (!remote) return;
 
         const db = loadDB();
@@ -1698,7 +1884,7 @@
         if (!document.getElementById('client-app').classList.contains('hidden')) { renderClientAll(); syncActiveTradeTimer(); }
         if (isAdminActive) renderAdminAll();
       } catch {
-        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; }
+        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; } showErrorBar('Connection lost or server error. Click Refresh to retry.');
       }
     }
 
@@ -1742,7 +1928,7 @@
     }
 
     async function handleClientLogin() {
-      clearAuthMsg(); await syncAllCloud();
+      clearAuthMsg(); showLoader('Signing in...'); try { await syncAllCloud();
       const email = document.getElementById('login-email').value.trim().toLowerCase();
       const pass = document.getElementById('login-pass').value;
       const u = loadDB().users[email];
@@ -1751,6 +1937,7 @@
       sessionStorage.setItem('weex_client_email', email);
       lastKnownOrderResults = {}; lastClientChatCount = null;
       showToast('Welcome Back', `Logged in as ${email}`, 'info', 'win'); route();
+      } finally { hideLoader(); }
     }
 
     async function handleClientRegister() {
@@ -2701,6 +2888,8 @@
     }
 
     async function submitDepositRequest() {
+      showLoader('Submitting request...');
+      try {
       const uid = sessionStorage.getItem('weex_client_email');
       await syncAllCloud();
       const db = loadDB(); const u = db.users[uid]; if (!u) return alert('User not found.');
@@ -2739,9 +2928,12 @@
       document.getElementById('d-amount').value = '';
       renderClientAll(); renderAdminAll();
       showToast('Request Sent', 'Waiting for admin to assign a payment account...', 'info', 'trade');
+      } catch (e) { showErrorBar('Could not submit request. Please refresh and try again.'); } finally { hideLoader(); }
     }
 
     async function submitDepositProof() {
+      showLoader('Uploading proof...');
+      try {
       const uid = sessionStorage.getItem('weex_client_email');
       if (!activeDepositId) return alert('No active deposit request found.');
       const ref = document.getElementById('d-ref').value.trim();
@@ -2766,6 +2958,7 @@
       pendingDepositProof = ''; pendingDepositProofName = '';
       renderClientAll(); renderAdminAll();
       showToast('Proof Submitted', 'Waiting for admin verification.', 'win', 'win');
+      } catch (e) { showErrorBar('Proof upload failed. Please refresh and retry.'); } finally { hideLoader(); }
     }
 
     function openAssignAccountModal(depositId) {
