@@ -2553,6 +2553,7 @@
       if (activeDepositId) {
         const hit = list.find(d => d.id === activeDepositId);
         if (hit && ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(hit.status)) return hit;
+        activeDepositId = null;
       }
       return list.find(d => ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(d.status)) || null;
     }
@@ -2586,7 +2587,7 @@
         const meta = document.getElementById('dep-wait-meta');
         if (meta) meta.textContent = `${active.country || ''} · ${active.method} · $${Number(active.amount || 0).toFixed(2)} USD`;
         if (pill) { pill.textContent = 'WAITING'; pill.className = 'pill pill-yellow'; pill.classList.remove('hidden'); }
-      } else if (active.status === 'unpaid' || active.status === 'proof_submitted' || active.status === 'approved' || active.status === 'verified') {
+      } else if (active.status === 'unpaid' || active.status === 'proof_submitted') {
         sAsg.classList.remove('hidden');
         const proofForm = document.getElementById('dep-proof-form');
         const proofDone = document.getElementById('dep-proof-submitted-box');
@@ -3677,6 +3678,9 @@
           acc.updatedAt = now;
           await cloudPut(`merchantAccounts/${acc.id}`, acc);
         }
+      }
+      if (activeDepositId === d.id) {
+        activeDepositId = null;
       }
       saveDB(db); await cloudPut(`deposits/${d.id}`, d);
       await pushAdminNotif(`Deposit ${status}: $${d.amount} for ${d.uid}.`);
