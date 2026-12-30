@@ -327,10 +327,10 @@
     .td-summary-row { display: flex; justify-content: space-between; align-items: center; }
     .td-summary-row span { color: var(--muted); }
     .td-buy-sell { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-    .td-btn-buy { background: #7f9d47; color: #0b0e11; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
-    .td-btn-buy:hover { background: var(--lime); }
-    .td-btn-sell { background: #7f444c; color: #ffd9dd; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
-    .td-btn-sell:hover { background: var(--red); color: #fff; }
+    .td-btn-buy { background: var(--green); color: #08130e; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
+    .td-btn-buy:hover { filter: brightness(1.08); }
+    .td-btn-sell { background: var(--red); color: #fff; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
+    .td-btn-sell:hover { filter: brightness(1.08); color: #fff; }
     .td-btn-buy:disabled, .td-btn-sell:disabled { opacity: 0.4; cursor: not-allowed; }
     .td-pair-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 10px; cursor: pointer; margin-bottom: 5px; border: 1px solid transparent; transition: 0.12s; }
     .td-pair-row:hover { background: var(--card2); border-color: rgba(213, 255, 62, 0.2); }
@@ -948,7 +948,42 @@
             <h3 style="margin-bottom:10px;">Withdraw Request</h3>
             <div id="w-restrict-banner" class="alert-red hidden">Withdrawals are restricted. Please contact support.</div>
             <form onsubmit="event.preventDefault(); submitWithdraw();">
-              <div class="field"><label>Withdraw amount (USD)</label><input id="w-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required /></div>
+              <div class="field" style="margin-top:0;">
+                <label for="w-country">Country</label>
+                <select id="w-country" onchange="onWithdrawCountryChange()">
+                  <option value="GLOBAL" selected>Global / Crypto</option>
+                  <option value="US">United States</option>
+                  <option value="GB">United Kingdom</option>
+                  <option value="CA">Canada</option>
+                  <option value="AU">Australia</option>
+                  <option value="AE">United Arab Emirates (UAE)</option>
+                  <option value="SA">Saudi Arabia</option>
+                  <option value="PK">Pakistan</option>
+                  <option value="IN">India</option>
+                  <option value="BD">Bangladesh</option>
+                  <option value="MY">Malaysia</option>
+                  <option value="ID">Indonesia</option>
+                  <option value="PH">Philippines</option>
+                  <option value="NG">Nigeria</option>
+                  <option value="ZA">South Africa</option>
+                  <option value="TR">Turkey</option>
+                  <option value="EU">Europe (SEPA)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="w-method">Payment Method</label>
+                <select id="w-method"></select>
+              </div>
+              <div class="field">
+                <label for="w-account">Account / Wallet Details</label>
+                <input id="w-account" type="text" placeholder="Wallet address, IBAN, or Account No. & Holder Name" required />
+              </div>
+              <div class="field">
+                <label for="w-qr">Upload Payment QR Code (Optional)</label>
+                <input id="w-qr" type="file" accept="image/*" onchange="handleWithdrawQrChange(this)" />
+                <div id="w-qr-preview" style="margin-top:8px;"></div>
+              </div>
+              <div class="field"><label for="w-amount">Withdraw amount (USD)</label><input id="w-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required /></div>
               <button class="btn" id="w-submit-btn" type="submit" style="width:100%; margin-top:12px;">Submit Withdraw Request</button>
             </form>
           </div>
@@ -1192,7 +1227,7 @@
             </div>
           </div>
           <div class="card table-wrap">
-            <table><thead><tr><th>Customer</th><th>Amount</th><th>Status</th><th>Reason</th><th>Time</th><th>Action</th></tr></thead><tbody id="a-wd-body"></tbody></table>
+            <table><thead><tr><th>Customer</th><th>Country / Method</th><th>Account Details</th><th>QR Code</th><th>Amount</th><th>Status</th><th>Reason</th><th>Time</th><th>Action</th></tr></thead><tbody id="a-wd-body"></tbody></table>
           </div>
         </div>
         <div id="atab-users" class="hidden">
@@ -2779,6 +2814,7 @@
 
     function renderClientMerchantAccounts() {
       onDepositCountryChange();
+      if (typeof onWithdrawCountryChange === 'function') onWithdrawCountryChange();
       const uid = sessionStorage.getItem('weex_client_email');
       if (!uid) return;
       const db = loadDB();
@@ -3123,18 +3159,87 @@
       if (changed) { saveDB(db); renderClientAll(); renderAdminAll(); }
     }
 
+    let pendingWithdrawQr = '';
+    let pendingWithdrawQrName = '';
+
+    function onWithdrawCountryChange() {
+      const c = document.getElementById('w-country')?.value || 'GLOBAL';
+      const sel = document.getElementById('w-method');
+      if (!sel) return;
+      const list = (PAYMENT_COUNTRIES[c] || PAYMENT_COUNTRIES.GLOBAL).methods;
+      sel.innerHTML = list.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
+    }
+
+    function handleWithdrawQrChange(input) {
+      const file = input.files && input.files[0];
+      const prev = document.getElementById('w-qr-preview');
+      pendingWithdrawQr = '';
+      pendingWithdrawQrName = '';
+      if (!file) { if (prev) prev.innerHTML = ''; return; }
+      pendingWithdrawQrName = file.name;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 800;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingWithdrawQr = canvas.toDataURL('image/jpeg', 0.72);
+          if (prev) {
+            prev.innerHTML = `<div style="display:inline-flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); padding:6px 8px; border-radius:10px;"><img src="${pendingWithdrawQr}" class="proof-thumb" style="width:84px; height:auto;" onclick="viewProofModal('Withdraw QR Preview', pendingWithdrawQr)" /><button type="button" class="btn-mini" onclick="clearWithdrawQr()">✕</button></div>`;
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearWithdrawQr() {
+      pendingWithdrawQr = '';
+      pendingWithdrawQrName = '';
+      const f = document.getElementById('w-qr'); if (f) f.value = '';
+      const p = document.getElementById('w-qr-preview'); if (p) p.innerHTML = '';
+    }
+
     async function submitWithdraw() {
       const uid = sessionStorage.getItem('weex_client_email'); await syncAllCloud();
       const db = loadDB(); const u = db.users[uid];
       if (!u || u.withdrawRestricted || u.isFrozen) { playNotifSound('loss'); return alert(u?.restrictionReason || 'Withdrawals are restricted.'); }
+      const country = document.getElementById('w-country')?.value || 'GLOBAL';
+      const methodSel = document.getElementById('w-method');
+      const methodLabel = methodSel?.options[methodSel.selectedIndex]?.text || methodSel?.value || '—';
+      const accountDetails = (document.getElementById('w-account')?.value || '').trim();
       const amt = +(parseFloat(document.getElementById('w-amount').value) || 0).toFixed(2);
+      if (!accountDetails) { playNotifSound('loss'); return alert('Enter your payment account or wallet details.'); }
       if (amt <= 0 || amt > u.balance) { playNotifSound('loss'); return alert('Enter a valid amount within your available balance.'); }
       const ts = Date.now(); u.balance = +(u.balance - amt).toFixed(2); u.withdrawableBalance = Math.min(u.withdrawableBalance, u.balance); u.updatedAt = ts;
-      const wd = { id: 'wd-' + ts, uid, amount: amt, status: 'pending', reason: '—', ts, updatedAt: ts, date: new Date(ts).toLocaleString() };
+      const wd = {
+        id: 'wd-' + ts,
+        uid,
+        country,
+        method: methodLabel,
+        accountDetails,
+        qrCode: pendingWithdrawQr || '',
+        qrName: pendingWithdrawQrName || '',
+        amount: amt,
+        status: 'pending',
+        reason: '—',
+        ts,
+        updatedAt: ts,
+        date: new Date(ts).toLocaleString()
+      };
       db.withdrawals.unshift(wd); saveDB(db);
       await cloudPut(`users/${emailKey(uid)}`, u); await cloudPut(`withdrawals/${wd.id}`, wd);
-      await pushAdminNotif(`Withdrawal request: ${uid} requested $${amt.toFixed(2)}.`);
-      document.getElementById('w-amount').value = ''; renderClientAll();
+      if (typeof window.notifyInstantUpdate === 'function') window.notifyInstantUpdate('withdraw_request');
+      await pushAdminNotif(`Withdrawal request: ${uid} requested $${amt.toFixed(2)} (${country} · ${methodLabel}).`);
+      document.getElementById('w-amount').value = '';
+      if (document.getElementById('w-account')) document.getElementById('w-account').value = '';
+      clearWithdrawQr();
+      renderClientAll();
       showToast('Withdrawal Submitted', `$${amt.toFixed(2)} withdrawal request is pending.`, 'info', 'trade');
     }
 
@@ -3463,7 +3568,7 @@
       renderClientMerchantAccounts();
       document.getElementById('d-recent').innerHTML = myDep.length ? myDep.map(d => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${d.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${d.method} · ${d.ref} · ${d.date}</span>${d.proof ? `<div><img src="${d.proof}" class="proof-thumb" style="margin-top:4px;" onclick="viewProofModal('Deposit Proof — ${d.ref}', ${JSON.stringify(d.proof)})" /></div>` : ''}</div><span class="pill ${d.status==='approved'?'pill-green':d.status==='rejected'?'pill-red':'pill-yellow'}">${d.status}</span></div>`).join('') : '<div style="color:var(--muted);">No deposits yet.</div>';
       const myWd = db.withdrawals.filter(w => w.uid === uid);
-      document.getElementById('w-recent').innerHTML = myWd.length ? myWd.map(w => `<div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${w.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${w.date}</span><div style="font-size:12px; color:var(--red);">${w.reason !== '—' ? 'Reason: '+w.reason : ''}</div></div><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></div>`).join('') : '<div style="color:var(--muted);">No withdrawals yet.</div>';
+      document.getElementById('w-recent').innerHTML = myWd.length ? myWd.map(w => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${w.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${w.country || ''} ${w.method ? '· '+w.method : ''} · ${w.date}</span>${w.accountDetails ? `<div style="font-size:11px; color:var(--muted);">${w.accountDetails}</div>` : ''}${w.qrCode ? `<div><img src="${w.qrCode}" class="proof-thumb" style="margin-top:4px;" onclick="viewProofModal('Withdraw QR', ${JSON.stringify(w.qrCode)})" /></div>` : ''}<div style="font-size:12px; color:var(--red);">${w.reason !== '—' ? 'Reason: '+w.reason : ''}</div></div><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></div>`).join('') : '<div style="color:var(--muted);">No withdrawals yet.</div>';
       renderClientChat();
     }
 
@@ -3717,7 +3822,7 @@
       if (document.getElementById('a-wd-kpi-approved')) document.getElementById('a-wd-kpi-approved').textContent = '$' + wdApproved.reduce((s, w) => s + Number(w.amount || 0), 0).toFixed(2);
       if (document.getElementById('a-wd-kpi-rejected')) document.getElementById('a-wd-kpi-rejected').textContent = '$' + wdRejected.reduce((s, w) => s + Number(w.amount || 0), 0).toFixed(2);
       if (document.getElementById('a-wd-kpi-total')) document.getElementById('a-wd-kpi-total').textContent = db.withdrawals.length;
-      document.getElementById('a-wd-body').innerHTML = db.withdrawals.map(w => `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${w.uid}')">${w.uid}</button></td><td>$${Number(w.amount).toFixed(2)}</td><td><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></td><td>${w.reason}</td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(w.ts)}</td><td style="display:flex; gap:6px;">${w.status === 'pending' ? `<button class="btn-green" onclick="handleWd('${w.id}','approved')">Approve</button><button class="btn-red" onclick="handleWd('${w.id}','rejected')">Reject</button>` : '—'}</td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);">No withdrawals</td></tr>';
+      document.getElementById('a-wd-body').innerHTML = db.withdrawals.map(w => `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${w.uid}')">${w.uid}</button></td><td><div>${w.country || 'GLOBAL'}</div><div style="font-size:11px; color:var(--muted);">${w.method || '—'}</div></td><td style="max-width:190px; word-break:break-word; font-size:12px;">${w.accountDetails || '—'}</td><td>${w.qrCode ? `<img src="${w.qrCode}" class="proof-thumb" onclick="viewProofModal('Withdraw QR — ${w.uid}', ${JSON.stringify(w.qrCode)})" />` : '<span style="color:var(--muted); font-size:12px;">No QR</span>'}</td><td>$${Number(w.amount).toFixed(2)}</td><td><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></td><td>${w.reason}</td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(w.ts)}</td><td style="display:flex; gap:6px;">${w.status === 'pending' ? `<button class="btn-green" onclick="handleWd('${w.id}','approved')">Approve</button><button class="btn-red" onclick="handleWd('${w.id}','rejected')">Reject</button>` : '—'}</td></tr>`).join('') || '<tr><td colspan="9" style="color:var(--muted);">No withdrawals</td></tr>';
 
       document.getElementById('a-users-body').innerHTML = filteredUsers.map(u => {
         const safeCreditId = 'cred-' + emailKey(u.email);
