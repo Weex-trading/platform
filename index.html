@@ -328,9 +328,18 @@
     .td-summary-row span { color: var(--muted); }
     .td-buy-sell { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .td-btn-buy { background: var(--green); color: #08130e; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
-    .td-btn-buy:hover { filter: brightness(1.08); }
+    .td-btn-buy:hover:not(:disabled), .btn-buy:hover:not(:disabled) {
+      filter: brightness(1.12);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(14, 203, 129, 0.38);
+    }
     .td-btn-sell { background: var(--red); color: #fff; border: none; border-radius: 10px; padding: 13px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.15s; }
-    .td-btn-sell:hover { filter: brightness(1.08); color: #fff; }
+    .td-btn-sell:hover:not(:disabled), .btn-sell:hover:not(:disabled) {
+      filter: brightness(1.12);
+      color: #fff;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(246, 70, 93, 0.42);
+    }
     .td-btn-buy:disabled, .td-btn-sell:disabled { opacity: 0.4; cursor: not-allowed; }
     .td-pair-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border-radius: 10px; cursor: pointer; margin-bottom: 5px; border: 1px solid transparent; transition: 0.12s; }
     .td-pair-row:hover { background: var(--card2); border-color: rgba(213, 255, 62, 0.2); }
@@ -521,6 +530,20 @@
       }
     }
 
+  
+    .unread-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+      flex-shrink: 0;
+    }
+    .pair-row.has-unread {
+      border-left: 3px solid #ef4444;
+      background: rgba(239, 68, 68, 0.06);
+    }
   </style>
 </head>
 <body>
@@ -821,7 +844,7 @@
               <button type="button" class="td-btn-sell" id="btn-sell" onclick="placeOrder('SELL')">↘ SELL</button>
             </div>
           </div>
-        </div>        </div>
+        </div>
       </div>
 
       <div id="ctab-plan" class="hidden">
@@ -979,7 +1002,7 @@
                 <input id="w-account" type="text" placeholder="Wallet address, IBAN, or Account No. & Holder Name" required />
               </div>
               <div class="field">
-                <label for="w-qr">Upload Payment QR Code (Optional)</label>
+                <label for="w-qr">Provide Receiving QR (Optional)</label>
                 <input id="w-qr" type="file" accept="image/*" onchange="handleWithdrawQrChange(this)" />
                 <div id="w-qr-preview" style="margin-top:8px;"></div>
               </div>
@@ -1666,6 +1689,7 @@
       db.clientNotifications = [item, ...(db.clientNotifications || [])].slice(0, 200);
       saveDB(db);
       await cloudPut(`clientNotifications/${item.id}`, item);
+      if (typeof window.notifyInstantUpdate === 'function') window.notifyInstantUpdate('client_notif');
       const currentUid = sessionStorage.getItem('weex_client_email');
       if (currentUid === em) {
         markClientNotifShown(item.id);
@@ -1960,6 +1984,7 @@
       const item = { id: 'n-' + ts + '-' + Math.random().toString(36).slice(2, 6), text, ts, updatedAt: ts, time: new Date(ts).toLocaleTimeString(), read: false };
       const db = loadDB(); db.notifications = [item, ...db.notifications].slice(0, 100); saveDB(db);
       renderAdminNotifs(); await cloudPut(`notifications/${item.id}`, item);
+      if (typeof window.notifyInstantUpdate === 'function') window.notifyInstantUpdate('admin_notif');
     }
 
     async function clearAdminNotifs() {
@@ -3280,7 +3305,7 @@
       if (!text && !pendingChatPhoto) return;
       await syncAllCloud();
       const db = loadDB(); db.chats[uid] = db.chats[uid] || [];
-      const msg = { sender: 'user', text, photo: pendingChatPhoto || '', ts: new Date().toLocaleTimeString() };
+      const msg = { sender: 'user', text, photo: pendingChatPhoto || '', ts: new Date().toLocaleTimeString(), tsMs: Date.now(), readByAdmin: false };
       db.chats[uid].push(msg);
       lastClientChatCount = db.chats[uid].length; saveDB(db);
       await cloudPut(`chats/${emailKey(uid)}`, db.chats[uid]);
@@ -3881,10 +3906,30 @@
 
       const chatBadge = document.getElementById('a-chat-kpi-badge');
       if (chatBadge) chatBadge.textContent = `${allUsers.length} threads`;
-      document.getElementById('a-chat-users').innerHTML = allUsers.map(u => {
+      const sortedChatUsers = [...allUsers].sort((a, b) => {
+        const ma = db.chats[a.email] || [];
+        const mb = db.chats[b.email] || [];
+        const ta = ma.length ? (ma[ma.length - 1].tsMs || 0) : 0;
+        const tb = mb.length ? (mb[mb.length - 1].tsMs || 0) : 0;
+        if (tb !== ta) return tb - ta;
+        const ua = ma.some(m => m.sender === 'user' && m.readByAdmin === false) ? 1 : 0;
+        const ub = mb.some(m => m.sender === 'user' && m.readByAdmin === false) ? 1 : 0;
+        if (ub !== ua) return ub - ua;
+        return mb.length - ma.length;
+      });
+      document.getElementById('a-chat-users').innerHTML = sortedChatUsers.map(u => {
         const msgs = db.chats[u.email] || [];
-        const last = msgs.length ? msgs[msgs.length - 1].text : 'No messages yet';
-        return `<div class="pair-row ${activeChatUid===u.email?'active':''}" onclick="selectAdminChat('${u.email}')"><div><strong style="font-size:12px;">${u.name || u.email}</strong><div style="font-size:11px; color:var(--muted);">${u.email}</div><div class="chat-preview">${last}</div></div></div>`;
+        const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+        const last = lastMsg ? (lastMsg.text || (lastMsg.photo ? '📷 Photo' : '')) : 'No messages yet';
+        const hasUnread = msgs.some(m => m.sender === 'user' && m.readByAdmin === false);
+        return `<div class="pair-row ${activeChatUid===u.email?'active':''} ${hasUnread?'has-unread':''}" onclick="selectAdminChat('${u.email}')" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="min-width:0; flex:1;">
+            <strong style="font-size:12px;">${u.name || u.email}</strong>
+            <div style="font-size:11px; color:var(--muted);">${u.email}</div>
+            <div class="chat-preview" style="${hasUnread?'font-weight:600; color:var(--text);':''}">${last}</div>
+          </div>
+          ${hasUnread ? '<span class="unread-dot" title="Unread message"></span>' : ''}
+        </div>`;
       }).join('');
       if (activeChatUid) renderAdminChatBox();
     }
@@ -4093,7 +4138,20 @@
       u.isFrozen = !u.isFrozen; u.updatedAt = Date.now(); saveDB(db); await cloudPut(`users/${emailKey(email)}`, u);
       showToast('Account Status', `${email} is now ${u.isFrozen ? 'Frozen' : 'Active'}.`, 'info', 'info'); renderAdminAll(); renderClientAll();
     }
-    function selectAdminChat(email) { activeChatUid = email; document.getElementById('a-chat-title').textContent = email; playNotifSound('info'); renderAdminAll(); }
+    async function selectAdminChat(email) {
+      activeChatUid = email;
+      document.getElementById('a-chat-title').textContent = email;
+      playNotifSound('info');
+      const db = loadDB();
+      const msgs = db.chats[email] || [];
+      let changed = false;
+      msgs.forEach(m => { if (m.sender === 'user' && m.readByAdmin === false) { m.readByAdmin = true; changed = true; } });
+      if (changed) {
+        saveDB(db);
+        try { await cloudPut(`chats/${emailKey(email)}`, msgs); } catch (e) {}
+      }
+      renderAdminAll();
+    }
     function renderAdminChatBox() {
       const msgs = loadDB().chats[activeChatUid] || []; const box = document.getElementById('a-chat-box'); if (!box) return;
       box.innerHTML = msgs.map(m => `<div class="msg ${m.sender==='admin'?'msg-user':'msg-admin'}">${m.photo ? `<img src="${m.photo}" style="max-width:220px; max-height:180px; border-radius:8px; display:block; margin-bottom:${m.text?'6px':'0'}; cursor:pointer;" onclick="viewProofModal('Client Chat Photo', ${JSON.stringify(m.photo)})" />` : ''}${m.text ? `<div>${m.text}</div>` : ''}<div style="font-size:10px; opacity:0.7; margin-top:2px;">${m.ts}</div></div>`).join('');
@@ -4103,7 +4161,7 @@
       if (!activeChatUid) return alert('Select a customer first.');
       const inp = document.getElementById('a-chat-input'); const text = inp.value.trim(); if (!text) return;
       await syncAllCloud(); const db = loadDB(); db.chats[activeChatUid] = db.chats[activeChatUid] || [];
-      db.chats[activeChatUid].push({ sender: 'admin', text, ts: new Date().toLocaleTimeString() });
+      db.chats[activeChatUid].push({ sender: 'admin', text, ts: new Date().toLocaleTimeString(), tsMs: Date.now(), readByAdmin: true });
       saveDB(db); await cloudPut(`chats/${emailKey(activeChatUid)}`, db.chats[activeChatUid]);
       await pushClientNotif(activeChatUid, '💬 Support Reply', text.slice(0, 90), 'info');
       inp.value = ''; playNotifSound('info'); renderAdminChatBox();
