@@ -775,6 +775,22 @@
                 <span id="dep-active-status" class="pill pill-green">ACCOUNT ASSIGNED</span>
               </div>
               <div id="dep-assigned-account-box" class="merchant-box"></div>
+              <form id="dep-proof-form" onsubmit="event.preventDefault(); submitDepositProof();" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+                <div class="field" style="margin-top:0;">
+                  <label for="d-ref">Payment Reference / TXID</label>
+                  <input id="d-ref" type="text" placeholder="Enter transaction ID or sender name" required />
+                </div>
+                <div class="field">
+                  <label for="d-proof">Upload Payment Screenshot</label>
+                  <input id="d-proof" type="file" accept="image/*" onchange="handleProofFileChange(this)" required />
+                  <div id="d-proof-preview" style="margin-top:8px;"></div>
+                </div>
+                <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Payment Proof</button>
+              </form>
+              <div id="dep-proof-submitted-box" class="hidden" style="margin-top:12px; padding:12px; background:var(--bg); border:1px solid var(--border); border-radius:10px; text-align:center;">
+                <span class="pill pill-yellow">PROOF SUBMITTED</span>
+                <div style="font-size:13px; margin-top:6px;">Payment screenshot sent! Waiting for admin to mark as paid.</div>
+              </div>
               <button type="button" class="btn-ghost" style="width:100%; margin-top:12px; font-size:12px;" onclick="startNewDepositFlow()">Start New Deposit Request</button>
             </div>
           </div>
@@ -2538,7 +2554,7 @@
         const hit = list.find(d => d.id === activeDepositId);
         if (hit && ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(hit.status)) return hit;
       }
-      return list.find(d => ['waiting_for_account', 'unpaid'].includes(d.status)) || null;
+      return list.find(d => ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(d.status)) || null;
     }
 
     function renderClientMerchantAccounts() {
@@ -2570,9 +2586,17 @@
         const meta = document.getElementById('dep-wait-meta');
         if (meta) meta.textContent = `${active.country || ''} · ${active.method} · $${Number(active.amount || 0).toFixed(2)} USD`;
         if (pill) { pill.textContent = 'WAITING'; pill.className = 'pill pill-yellow'; pill.classList.remove('hidden'); }
-      } else if (active.status === 'unpaid' || active.status === 'approved' || active.status === 'verified') {
+      } else if (active.status === 'unpaid' || active.status === 'proof_submitted' || active.status === 'approved' || active.status === 'verified') {
         sAsg.classList.remove('hidden');
-        if (pill) { pill.textContent = 'ASSIGNED'; pill.className = 'pill pill-green'; pill.classList.remove('hidden'); }
+        const proofForm = document.getElementById('dep-proof-form');
+        const proofDone = document.getElementById('dep-proof-submitted-box');
+        if (proofForm) proofForm.classList.toggle('hidden', active.status !== 'unpaid');
+        if (proofDone) proofDone.classList.toggle('hidden', active.status !== 'proof_submitted');
+        if (pill) {
+          pill.textContent = active.status === 'proof_submitted' ? 'PROOF SENT' : (active.status === 'unpaid' ? 'ASSIGNED' : 'PAID');
+          pill.className = 'pill ' + (active.status === 'proof_submitted' ? 'pill-yellow' : 'pill-green');
+          pill.classList.remove('hidden');
+        }
         const snap = active.assignedAccountSnapshot || {};
         const copyVal = snap.details || snap.holder || snap.title || '';
         const box = document.getElementById('dep-assigned-account-box');
@@ -3454,7 +3478,7 @@
         if (d.status === 'waiting_for_account') {
           actHtml = `<button class="btn-lime-sm" onclick="openAssignAccountModal('${d.id}')">Assign Acc</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         } else if (d.status === 'unpaid') {
-          actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','approved')">Mark Paid</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
+          actHtml = `<span class="pill pill-yellow" style="font-size:10px;">Awaiting Proof</span><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         } else if (d.status === 'proof_submitted' || d.status === 'pending') {
           actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','verified')">Mark Paid</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         }
