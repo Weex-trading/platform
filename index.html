@@ -2498,7 +2498,7 @@
 
     const ALLOWED_DEP_TRANSITIONS = {
       waiting_for_account: ['unpaid', 'expired', 'rejected'],
-      unpaid: ['proof_submitted', 'expired', 'rejected'],
+      unpaid: ['proof_submitted', 'approved', 'verified', 'expired', 'rejected'],
       proof_submitted: ['verified', 'approved', 'rejected'],
       pending: ['approved', 'verified', 'rejected'],
       verified: [],
@@ -2508,6 +2508,7 @@
     };
 
     let activeDepositId = null;
+    let forceNewDepositForm = false;
     let depExpiryInterval = null;
 
     function canTransitionDeposit(fromStatus, toStatus) {
@@ -2531,6 +2532,7 @@
     }
 
     function getActiveUserDeposit(uid, db) {
+      if (forceNewDepositForm) return null;
       const list = (db.deposits || []).filter(d => d && d.uid === uid).sort((a, b) => (b.ts || 0) - (a.ts || 0));
       if (activeDepositId) {
         const hit = list.find(d => d.id === activeDepositId);
@@ -2590,6 +2592,7 @@
 
     function startNewDepositFlow() {
       activeDepositId = null;
+      forceNewDepositForm = true;
       renderClientMerchantAccounts();
     }
 
@@ -2702,6 +2705,7 @@
         updatedAt: ts,
         date: new Date(ts).toLocaleString()
       };
+      forceNewDepositForm = false;
       activeDepositId = dep.id;
       db.deposits.unshift(dep);
       saveDB(db);
@@ -2743,10 +2747,15 @@
       const db = loadDB();
       const dep = db.deposits.find(x => x.id === depositId);
       if (!dep) return;
+      const poolMatches = (db.merchantAccounts || []).filter(m => m && !m._deleted && (!dep.country || m.country === dep.country || m.country === 'GLOBAL'));
+      const poolHtml = poolMatches.length
+        ? `<div class="field"><label>Quick Fill from Country Accounts (${dep.country || 'GLOBAL'})</label><select id="m-direct-pool" onchange="const sel=this.options[this.selectedIndex]; if(sel.value){ document.getElementById('m-direct-title').value=sel.dataset.title||''; document.getElementById('m-direct-holder').value=sel.dataset.holder||''; document.getElementById('m-direct-details').value=sel.dataset.details||''; }"><option value="">-- Select Saved Account (Optional) --</option>${poolMatches.map(m => `<option value="${m.id}" data-title="${(m.title||'').replace(/"/g,'&quot;')}" data-holder="${(m.holder||'').replace(/"/g,'&quot;')}" data-details="${(m.details||'').replace(/"/g,'&quot;')}">${m.country} · ${m.method} — ${m.title || m.details}</option>`).join('')}</select></div>`
+        : '';
       openAdminModal(`Assign Account & Approve — ${dep.uid}`, `
         <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
           Client Request: <strong>${dep.country || ''} · ${dep.method} · $${Number(dep.amount).toFixed(2)}</strong>
         </div>
+        ${poolHtml}
         <div class="field">
           <label>Account Title / Bank Name</label>
           <input id="m-direct-title" type="text" placeholder="e.g. EasyPaisa / Meezan Bank / USDT TRC20" />
@@ -3444,8 +3453,10 @@
         let actHtml = '—';
         if (d.status === 'waiting_for_account') {
           actHtml = `<button class="btn-lime-sm" onclick="openAssignAccountModal('${d.id}')">Assign Acc</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
+        } else if (d.status === 'unpaid') {
+          actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','approved')">Mark Paid</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         } else if (d.status === 'proof_submitted' || d.status === 'pending') {
-          actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','verified')">Verify</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
+          actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','verified')">Mark Paid</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         }
         return `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${d.uid}')">${d.uid}</button></td><td><div>${d.country || 'GLOBAL'}</div><div style="font-size:11px; color:var(--muted);">${d.method}</div></td><td>$${Number(d.amount).toFixed(2)}</td><td>${asgTxt}</td><td>${d.ref || '—'}</td><td>${d.proof ? `<img src="${d.proof}" class="proof-thumb" onclick="viewProofModal('Proof — ${d.uid} (${d.ref})', ${JSON.stringify(d.proof)})" />` : '<span style="color:var(--muted); font-size:12px;">No proof</span>'}</td><td><span class="pill ${stCls}">${d.status}</span></td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(d.ts)}</td><td style="display:flex; gap:6px; flex-wrap:wrap;">${actHtml}</td></tr>`;
       }).join('') || '<tr><td colspan="9" style="color:var(--muted);">No deposits</td></tr>';
