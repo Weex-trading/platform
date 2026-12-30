@@ -719,26 +719,64 @@
           <div class="card"><div style="font-size:11px; color:var(--muted);">Credit Score</div><h3 id="w-credit" style="margin-top:4px;">100</h3></div>
         </div>
         <div class="wallet-forms">
-          <div class="card">
-            <h3 style="margin-bottom:10px;">Add Payment / Deposit</h3>
-            <form onsubmit="event.preventDefault(); submitDeposit();">
-              <div class="field"><label>Method</label>
-                <select id="d-method" onchange="renderClientMerchantAccounts()">
-                  <option value="USDT (TRC20)">USDT (TRC20)</option>
-                  <option value="UPI / Bank Transfer">UPI / Bank Transfer</option>
-                  <option value="Card / Wire">Card / Wire</option>
+          <div class="card" id="deposit-flow-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h3>Add Payment / Deposit</h3>
+              <span id="dep-flow-pill" class="pill pill-neutral hidden">NEW</span>
+            </div>
+
+            <!-- STATE 1: Select Country -> Method -> Amount -->
+            <form id="dep-step-1" onsubmit="event.preventDefault(); submitDepositRequest();">
+              <div class="field" style="margin-top:0;">
+                <label for="d-country">Country</label>
+                <select id="d-country" onchange="onDepositCountryChange()">
+                  <option value="GLOBAL" selected>Global / Crypto</option>
+                  <option value="US">United States</option>
+                  <option value="GB">United Kingdom</option>
+                  <option value="CA">Canada</option>
+                  <option value="AU">Australia</option>
+                  <option value="AE">United Arab Emirates (UAE)</option>
+                  <option value="SA">Saudi Arabia</option>
+                  <option value="PK">Pakistan</option>
+                  <option value="IN">India</option>
+                  <option value="BD">Bangladesh</option>
+                  <option value="MY">Malaysia</option>
+                  <option value="ID">Indonesia</option>
+                  <option value="PH">Philippines</option>
+                  <option value="NG">Nigeria</option>
+                  <option value="ZA">South Africa</option>
+                  <option value="TR">Turkey</option>
+                  <option value="EU">Europe (SEPA)</option>
                 </select>
               </div>
-              <div id="c-merchant-accounts" class="merchant-box"></div>
-              <div class="field"><label>Deposit amount (USD)</label><input id="d-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required /></div>
-              <div class="field"><label>Transaction ID / Reference</label><input id="d-ref" type="text" placeholder="TXID or reference note" required /></div>
               <div class="field">
-                <label for="d-proof">Payment Screenshot (Optional / Recommended)</label>
-                <input id="d-proof" type="file" accept="image/*" onchange="handleProofFileChange(this)" />
-                <div id="d-proof-preview" style="margin-top:8px;"></div>
+                <label for="d-method">Payment Method</label>
+                <select id="d-method"></select>
+              </div>
+              <div class="field">
+                <label for="d-amount">Deposit Amount (USD)</label>
+                <input id="d-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required />
               </div>
               <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Deposit Request</button>
             </form>
+
+            <!-- STATE 2: Waiting for Account (Same jagah par notification) -->
+            <div id="dep-step-waiting" class="hidden" style="text-align:center; padding:22px 10px; background:var(--bg); border:1px solid var(--border); border-radius:12px;">
+              <div class="wait-spinner" style="margin:0 auto 10px;"></div>
+              <span class="pill pill-yellow">WAIT FOR ACCOUNT</span>
+              <div style="font-size:14px; font-weight:700; margin-top:8px;">Waiting for account... Admin has been notified.</div>
+              <div id="dep-wait-meta" style="font-size:12px; color:var(--muted); margin-top:4px;"></div>
+              <button type="button" class="btn-ghost" style="margin-top:12px; font-size:12px;" onclick="cancelActiveDepositRequest()">Cancel Request</button>
+            </div>
+
+            <!-- STATE 3: Admin ne account dal kar Approve kar diya -> Assigned Account Show -->
+            <div id="dep-step-assigned" class="hidden">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span id="dep-active-status" class="pill pill-green">ACCOUNT ASSIGNED</span>
+              </div>
+              <div id="dep-assigned-account-box" class="merchant-box"></div>
+              <button type="button" class="btn-ghost" style="width:100%; margin-top:12px; font-size:12px;" onclick="startNewDepositFlow()">Start New Deposit Request</button>
+            </div>
           </div>
           <div class="card">
             <h3 style="margin-bottom:10px;">Withdraw Request</h3>
@@ -920,33 +958,51 @@
                 <div style="font-size:12px; color:var(--muted);">Add or remove USDT (TRC20), UPI / Bank Transfer, or Card accounts visible to clients.</div>
               </div>
             </div>
-            <form onsubmit="event.preventDefault(); addMerchantAccount();" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; align-items:end;">
+            <form onsubmit="event.preventDefault(); addMerchantAccount();" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end;">
               <div class="field" style="margin-top:0;">
-                <label for="m-acc-method">Method</label>
-                <select id="m-acc-method">
-                  <option value="USDT (TRC20)">USDT (TRC20)</option>
-                  <option value="UPI / Bank Transfer">UPI / Bank Transfer</option>
-                  <option value="Card / Wire">Card / Wire</option>
+                <label for="m-acc-country">Country</label>
+                <select id="m-acc-country" onchange="onAdminMerchantCountryChange()">
+                  <option value="GLOBAL" selected>Global / Crypto</option>
+                  <option value="US">United States</option>
+                  <option value="GB">United Kingdom</option>
+                  <option value="CA">Canada</option>
+                  <option value="AU">Australia</option>
+                  <option value="AE">United Arab Emirates (UAE)</option>
+                  <option value="SA">Saudi Arabia</option>
+                  <option value="PK">Pakistan</option>
+                  <option value="IN">India</option>
+                  <option value="BD">Bangladesh</option>
+                  <option value="MY">Malaysia</option>
+                  <option value="ID">Indonesia</option>
+                  <option value="PH">Philippines</option>
+                  <option value="NG">Nigeria</option>
+                  <option value="ZA">South Africa</option>
+                  <option value="TR">Turkey</option>
+                  <option value="EU">Europe (SEPA)</option>
                 </select>
               </div>
               <div class="field" style="margin-top:0;">
+                <label for="m-acc-method">Method</label>
+                <select id="m-acc-method"></select>
+              </div>
+              <div class="field" style="margin-top:0;">
                 <label for="m-acc-title">Label / Bank Name</label>
-                <input id="m-acc-title" type="text" placeholder="e.g. HDFC Bank / Main TRC20" />
+                <input id="m-acc-title" type="text" placeholder="e.g. EasyPaisa Main / TRC20" />
               </div>
               <div class="field" style="margin-top:0;">
                 <label for="m-acc-holder">Account Holder</label>
                 <input id="m-acc-holder" type="text" placeholder="e.g. WeeX Payments" />
               </div>
               <div class="field" style="margin-top:0;">
-                <label for="m-acc-details">Wallet Address / UPI / Acc No. & IFSC</label>
-                <input id="m-acc-details" type="text" placeholder="e.g. Txxx... or UPI: merchant@upi | Acc: 1234" />
+                <label for="m-acc-details">Number / Wallet / IBAN</label>
+                <input id="m-acc-details" type="text" placeholder="e.g. 0300-1234567 or Txxx..." />
               </div>
               <button class="btn" type="submit">+ Add Merchant</button>
             </form>
             <div id="a-merchant-list" style="margin-top:12px;"></div>
           </div>
           <div class="card table-wrap">
-            <table><thead><tr><th>Customer</th><th>Method</th><th>Amount</th><th>Reference</th><th>Screenshot</th><th>Status</th><th>Time</th><th>Action</th></tr></thead><tbody id="a-dep-body"></tbody></table>
+            <table><thead><tr><th>Customer</th><th>Country / Method</th><th>Amount</th><th>Assigned Acc</th><th>Reference</th><th>Screenshot</th><th>Status</th><th>Time</th><th>Action</th></tr></thead><tbody id="a-dep-body"></tbody></table>
           </div>
         </div>
         <div id="atab-withdrawals" class="hidden">
@@ -1527,10 +1583,12 @@
     }
 
     function applyRemoteUsersMerge(db, remoteUsers) {
-      const merged = { ...db.users };
+      const merged = {};
       const now = Date.now();
-      Object.entries(remoteUsers || {}).forEach(([em, ru]) => {
-        const lu = merged[em];
+      const remoteMap = remoteUsers || {};
+
+      Object.entries(remoteMap).forEach(([em, ru]) => {
+        const lu = db.users[em];
         const pendingTs = pendingUserSaves.get(em) || 0;
         if (lu && pendingTs && (now - pendingTs) < 5000 && (lu.updatedAt || 0) >= (ru.updatedAt || 0)) {
           merged[em] = lu;
@@ -1541,6 +1599,15 @@
         }
         merged[em] = (!lu || (ru.updatedAt || 0) >= (lu.updatedAt || 0)) ? ru : lu;
       });
+
+      // Keep freshly saved local users for 5s so they aren't wiped by a race condition
+      Object.entries(db.users || {}).forEach(([em, lu]) => {
+        const pendingTs = pendingUserSaves.get(em) || 0;
+        if (!merged[em] && pendingTs && (now - pendingTs) < 5000) {
+          merged[em] = lu;
+        }
+      });
+
       db.users = merged;
     }
 
@@ -1556,7 +1623,7 @@
       const badge = document.getElementById('cloud-status');
       if (!hasCloud()) { if (badge) { badge.textContent = 'Cloud: Not set'; badge.className = 'pill pill-yellow'; } return; }
       try {
-        const res = await fetch(`${cloudBase()}.json`);
+        const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('cloud read failed');
         const remote = await res.json();
         if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; }
@@ -1671,25 +1738,64 @@
     }
 
     async function handleClientRegister() {
-      clearAuthMsg(); await syncAllCloud();
+      clearAuthMsg();
       const name = document.getElementById('reg-name').value.trim();
       const email = document.getElementById('reg-email').value.trim().toLowerCase();
       const phone = document.getElementById('reg-phone').value.trim() || '—';
       const pass = document.getElementById('reg-pass').value;
       const pass2 = document.getElementById('reg-pass2').value;
       if (pass !== pass2) { playNotifSound('loss'); return showAuthMsg('Passwords do not match.'); }
+
+      let remoteUsers = null;
+      if (hasCloud()) {
+        try {
+          const res = await fetch(`${cloudBase()}/users.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) remoteUsers = normalizeUsers(await res.json());
+        } catch {}
+      }
+
       const db = loadDB();
-      if (db.users[email]) { playNotifSound('loss'); return showAuthMsg('Email is already registered. Please log in.'); }
+      if (remoteUsers !== null) {
+        db.users = remoteUsers;
+        saveDB(db);
+      }
+
+      if (db.users[email]) {
+        playNotifSound('loss');
+        return showAuthMsg('Email is already registered. Please log in.');
+      }
+
       const now = Date.now();
-      const userObj = { name: name || email.split('@')[0], email, phone, pass, balance: 0, frozen: 0, totalDeposits: 0, totalWithdrawals: 0, withdrawableBalance: 0, credit: 100, plan: 'Starter (60s · 30%)', defaultTradeResult: 'WIN', isFrozen: false, tradingDisabled: false, withdrawRestricted: false, restrictionReason: '', joinedAt: now, updatedAt: now };
+      const userObj = {
+        name: name || email.split('@')[0], email, phone, pass,
+        balance: 0, frozen: 0, totalDeposits: 0, totalWithdrawals: 0,
+        withdrawableBalance: 0, credit: 100, plan: 'Starter (60s · 30%)',
+        defaultTradeResult: 'WIN', isFrozen: false, tradingDisabled: false,
+        withdrawRestricted: false, restrictionReason: '', joinedAt: now, updatedAt: now
+      };
       const welcomeMsgs = [{ sender: 'admin', text: `Welcome ${name}! Support is ready to assist you.`, ts: new Date(now).toLocaleTimeString() }];
-      db.users[email] = userObj; db.chats[email] = welcomeMsgs; saveDB(db);
-      await cloudPut(`users/${emailKey(email)}`, userObj);
+
+      pendingUserSaves.set(email, now);
+      db.users[email] = userObj;
+      db.chats[email] = welcomeMsgs;
+      saveDB(db);
+
+      const saved = await cloudPut(`users/${emailKey(email)}`, userObj);
+      if (!saved) {
+        delete db.users[email];
+        delete db.chats[email];
+        pendingUserSaves.delete(email);
+        saveDB(db);
+        playNotifSound('loss');
+        return showAuthMsg('Cloud save failed. Firebase Realtime Database rules check karein.');
+      }
+
       await cloudPut(`chats/${emailKey(email)}`, welcomeMsgs);
       await pushAdminNotif(`New client registered: ${email} (${phone}).`);
       sessionStorage.setItem('weex_client_email', email);
       lastKnownOrderResults = {}; lastClientChatCount = welcomeMsgs.length;
-      showToast('Account Created', `Welcome to WeeX, ${userObj.name}!`, 'win', 'win'); route();
+      showToast('Account Created', `Welcome to WeeX, ${userObj.name}!`, 'win', 'win');
+      route();
     }
 
     function clientLogout() { clearInterval(tradeCountdownInterval); sessionStorage.removeItem('weex_client_email'); sessionStorage.removeItem(CLIENT_TAB_KEY); localStorage.removeItem(CLIENT_TAB_KEY); lastKnownOrderResults = {}; lastClientChatCount = null; playNotifSound('info'); route(); }
@@ -2248,39 +2354,268 @@
       showToast('Copied', txt.slice(0, 60), 'info', 'info');
     }
 
+    const PAYMENT_COUNTRIES = {
+      GLOBAL: {
+        name: 'Global / Crypto',
+        methods: [
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' },
+          { id: 'usdt_bep20', label: 'USDT (BEP20)' },
+          { id: 'usdt_erc20', label: 'USDT (ERC20)' },
+          { id: 'btc', label: 'Bitcoin (BTC)' },
+          { id: 'eth', label: 'Ethereum (ETH)' }
+        ]
+      },
+      US: {
+        name: 'United States',
+        methods: [
+          { id: 'ach_us', label: 'ACH Bank Transfer' },
+          { id: 'wire_us', label: 'Wire Transfer' },
+          { id: 'zelle', label: 'Zelle' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      GB: {
+        name: 'United Kingdom',
+        methods: [
+          { id: 'fps_uk', label: 'Faster Payments (UK Bank)' },
+          { id: 'revolut', label: 'Revolut' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      CA: {
+        name: 'Canada',
+        methods: [
+          { id: 'interac', label: 'Interac e-Transfer' },
+          { id: 'bank_ca', label: 'Bank Transfer (CA)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      AU: {
+        name: 'Australia',
+        methods: [
+          { id: 'payid', label: 'PayID / Osko' },
+          { id: 'bank_au', label: 'Bank Transfer (AU)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      AE: {
+        name: 'United Arab Emirates (UAE)',
+        methods: [
+          { id: 'bank_ae', label: 'UAE Bank Transfer' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      SA: {
+        name: 'Saudi Arabia',
+        methods: [
+          { id: 'bank_sa', label: 'Saudi Bank Transfer' },
+          { id: 'stcpay', label: 'STC Pay' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      PK: {
+        name: 'Pakistan',
+        methods: [
+          { id: 'easypaisa', label: 'EasyPaisa' },
+          { id: 'jazzcash', label: 'JazzCash' },
+          { id: 'bank_pk', label: 'Bank Transfer (PK)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      IN: {
+        name: 'India',
+        methods: [
+          { id: 'upi', label: 'UPI' },
+          { id: 'bank_in', label: 'IMPS / Bank Transfer' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      BD: {
+        name: 'Bangladesh',
+        methods: [
+          { id: 'bkash', label: 'bKash' },
+          { id: 'nagad', label: 'Nagad' },
+          { id: 'bank_bd', label: 'Bank Transfer (BD)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      MY: {
+        name: 'Malaysia',
+        methods: [
+          { id: 'duitnow', label: 'DuitNow' },
+          { id: 'bank_my', label: 'Bank Transfer (MY)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      ID: {
+        name: 'Indonesia',
+        methods: [
+          { id: 'bank_id', label: 'Bank Transfer (ID)' },
+          { id: 'dana', label: 'DANA / OVO' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      PH: {
+        name: 'Philippines',
+        methods: [
+          { id: 'gcash', label: 'GCash' },
+          { id: 'maya', label: 'Maya' },
+          { id: 'bank_ph', label: 'Bank Transfer (PH)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      NG: {
+        name: 'Nigeria',
+        methods: [
+          { id: 'bank_ng', label: 'Bank Transfer (NG)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      ZA: {
+        name: 'South Africa',
+        methods: [
+          { id: 'eft_za', label: 'EFT Bank Transfer' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      TR: {
+        name: 'Turkey',
+        methods: [
+          { id: 'papara', label: 'Papara' },
+          { id: 'bank_tr', label: 'FAST / Bank Transfer (TR)' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      },
+      EU: {
+        name: 'Europe (SEPA)',
+        methods: [
+          { id: 'sepa', label: 'SEPA Bank Transfer' },
+          { id: 'revolut_eu', label: 'Revolut' },
+          { id: 'usdt_trc20', label: 'USDT (TRC20)' }
+        ]
+      }
+    };
+
+    const ALLOWED_DEP_TRANSITIONS = {
+      waiting_for_account: ['unpaid', 'expired', 'rejected'],
+      unpaid: ['proof_submitted', 'expired', 'rejected'],
+      proof_submitted: ['verified', 'approved', 'rejected'],
+      pending: ['approved', 'verified', 'rejected'],
+      verified: [],
+      approved: [],
+      rejected: [],
+      expired: []
+    };
+
+    let activeDepositId = null;
+    let depExpiryInterval = null;
+
+    function canTransitionDeposit(fromStatus, toStatus) {
+      return (ALLOWED_DEP_TRANSITIONS[fromStatus] || []).includes(toStatus);
+    }
+
+    function onDepositCountryChange() {
+      const c = document.getElementById('d-country')?.value || 'GLOBAL';
+      const sel = document.getElementById('d-method');
+      if (!sel) return;
+      const list = (PAYMENT_COUNTRIES[c] || PAYMENT_COUNTRIES.GLOBAL).methods;
+      sel.innerHTML = list.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
+    }
+
+    function onAdminMerchantCountryChange() {
+      const c = document.getElementById('m-acc-country')?.value || 'GLOBAL';
+      const sel = document.getElementById('m-acc-method');
+      if (!sel) return;
+      const list = (PAYMENT_COUNTRIES[c] || PAYMENT_COUNTRIES.GLOBAL).methods;
+      sel.innerHTML = list.map(m => `<option value="${m.label}">${m.label}</option>`).join('');
+    }
+
+    function getActiveUserDeposit(uid, db) {
+      const list = (db.deposits || []).filter(d => d && d.uid === uid).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (activeDepositId) {
+        const hit = list.find(d => d.id === activeDepositId);
+        if (hit && ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(hit.status)) return hit;
+      }
+      return list.find(d => ['waiting_for_account', 'unpaid'].includes(d.status)) || null;
+    }
+
     function renderClientMerchantAccounts() {
-      const method = document.getElementById('d-method')?.value || 'USDT (TRC20)';
-      const box = document.getElementById('c-merchant-accounts');
-      if (!box) return;
+      onDepositCountryChange();
+      const uid = sessionStorage.getItem('weex_client_email');
+      if (!uid) return;
       const db = loadDB();
-      const deletedMerchants = new Set(getDeletedMerchantIds());
-      const list = (db.merchantAccounts || []).filter(m => m && !m._deleted && !deletedMerchants.has(m.id) && m.method === method);
-      if (!list.length) {
-        box.innerHTML = `<div style="font-size:12px; color:var(--muted);">No merchant account configured for <strong>${method}</strong> yet. Contact support or use reference ID.</div>`;
+      const active = getActiveUserDeposit(uid, db);
+      const s1 = document.getElementById('dep-step-1');
+      const sWait = document.getElementById('dep-step-waiting');
+      const sAsg = document.getElementById('dep-step-assigned');
+      const pill = document.getElementById('dep-flow-pill');
+      if (!s1 || !sWait || !sAsg) return;
+
+      s1.classList.add('hidden');
+      sWait.classList.add('hidden');
+      sAsg.classList.add('hidden');
+      if (pill) pill.classList.add('hidden');
+      clearInterval(depExpiryInterval);
+
+      if (!active) {
+        s1.classList.remove('hidden');
         return;
       }
-      box.innerHTML = `<div style="font-size:11px; color:var(--lime); font-weight:700; margin-bottom:6px;">Merchant Account Details (${method})</div>` + list.map(m => {
-        const copyVal = m.details || m.holder || m.title || '';
-        return `
-        <div class="merchant-item">
-          <div>
-            ${m.title ? `<strong>${m.title}</strong>` : ''}
-            ${m.holder ? `<div style="font-size:11px; color:var(--text);">${m.title ? 'Holder: ' : ''}${m.holder}</div>` : ''}
-            ${m.details ? `<div class="merchant-detail">${m.details}</div>` : ''}
-          </div>
-          ${copyVal ? `<button type="button" class="btn-mini" onclick="copyTextToast(${JSON.stringify(copyVal)})">Copy</button>` : ''}
-        </div>`;
-      }).join('');
+
+      activeDepositId = active.id;
+      if (active.status === 'waiting_for_account') {
+        sWait.classList.remove('hidden');
+        const meta = document.getElementById('dep-wait-meta');
+        if (meta) meta.textContent = `${active.country || ''} · ${active.method} · $${Number(active.amount || 0).toFixed(2)} USD`;
+        if (pill) { pill.textContent = 'WAITING'; pill.className = 'pill pill-yellow'; pill.classList.remove('hidden'); }
+      } else if (active.status === 'unpaid' || active.status === 'approved' || active.status === 'verified') {
+        sAsg.classList.remove('hidden');
+        if (pill) { pill.textContent = 'ASSIGNED'; pill.className = 'pill pill-green'; pill.classList.remove('hidden'); }
+        const snap = active.assignedAccountSnapshot || {};
+        const copyVal = snap.details || snap.holder || snap.title || '';
+        const box = document.getElementById('dep-assigned-account-box');
+        if (box) {
+          box.innerHTML = `<div style="font-size:11px; color:var(--lime); font-weight:700; margin-bottom:6px;">Assigned Account (${active.method}) — $${Number(active.amount || 0).toFixed(2)}</div>
+            <div class="merchant-item">
+              <div>
+                ${snap.title ? `<strong>${snap.title}</strong>` : ''}
+                ${snap.holder ? `<div style="font-size:11px; color:var(--text);">Holder: ${snap.holder}</div>` : ''}
+                ${snap.details ? `<div class="merchant-detail">${snap.details}</div>` : ''}
+              </div>
+              ${copyVal ? `<button type="button" class="btn-mini" onclick="copyTextToast(${JSON.stringify(copyVal)})">Copy</button>` : ''}
+            </div>`;
+        }
+      }
+    }
+
+    function startNewDepositFlow() {
+      activeDepositId = null;
+      renderClientMerchantAccounts();
+    }
+
+    async function cancelActiveDepositRequest() {
+      if (!activeDepositId) return;
+      const db = loadDB();
+      const dep = db.deposits.find(x => x.id === activeDepositId);
+      if (dep && dep.status === 'waiting_for_account') {
+        dep.status = 'expired';
+        dep.updatedAt = Date.now();
+        saveDB(db);
+        await cloudPut(`deposits/${dep.id}`, dep);
+      }
+      activeDepositId = null;
+      renderClientAll();
     }
 
     async function addMerchantAccount() {
+      const country = document.getElementById('m-acc-country')?.value || 'PK';
       const method = document.getElementById('m-acc-method').value;
       const title = document.getElementById('m-acc-title').value.trim();
       const holder = document.getElementById('m-acc-holder').value.trim();
       const details = document.getElementById('m-acc-details').value.trim();
       if (!title && !holder && !details) return alert('Enter at least one detail.');
       const ts = Date.now();
-      const item = { id: 'm-' + ts, method, title, holder, details, ts, updatedAt: ts };
+      const item = { id: 'm-' + ts, country, method, title, holder, details, status: 'available', assignedToRequestId: null, lockedUntil: 0, ts, updatedAt: ts };
       const db = loadDB();
       unmarkMerchantDeleted(item.id);
       db.merchantAccounts = [item, ...(db.merchantAccounts || []).filter(m => m && m.id !== item.id && !m._deleted)];
@@ -2289,7 +2624,7 @@
       document.getElementById('m-acc-title').value = '';
       document.getElementById('m-acc-holder').value = '';
       document.getElementById('m-acc-details').value = '';
-      showToast('Merchant Added', `${method} account saved.`, 'win', 'win');
+      showToast('Merchant Added', `${country} · ${method} account saved.`, 'win', 'win');
       renderAdminMerchantAccounts();
       renderClientMerchantAccounts();
     }
@@ -2311,6 +2646,7 @@
     }
 
     function renderAdminMerchantAccounts() {
+      onAdminMerchantCountryChange();
       const wrap = document.getElementById('a-merchant-list');
       if (!wrap) return;
       const deletedMerchants = new Set(getDeletedMerchantIds());
@@ -2319,37 +2655,213 @@
         wrap.innerHTML = '<div style="font-size:12px; color:var(--muted);">No merchant accounts added yet.</div>';
         return;
       }
-      wrap.innerHTML = list.map(m => `
+      wrap.innerHTML = list.map(m => {
+        const isLocked = m.status === 'locked' && m.assignedToRequestId;
+        return `
         <div class="merchant-item">
           <div>
+            <span class="pill pill-neutral" style="margin-right:4px;">${m.country || 'GLOBAL'}</span>
             <span class="pill pill-neutral" style="margin-right:6px;">${m.method}</span>
+            <span class="pill ${isLocked ? 'pill-yellow' : 'pill-green'}" style="margin-right:6px;">${isLocked ? 'LOCKED' : 'AVAILABLE'}</span>
             ${m.title ? `<strong>${m.title}</strong>` : ''}
             ${m.holder ? `<span style="font-size:12px; color:var(--muted); margin-left:6px;">(${m.holder})</span>` : ''}
             ${m.details ? `<div class="merchant-detail">${m.details}</div>` : ''}
           </div>
           <button type="button" class="btn-red" onclick="removeMerchantAccount('${m.id}')">Remove</button>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
-    async function submitDeposit() {
-      const uid = sessionStorage.getItem('weex_client_email'); await syncAllCloud();
+    async function submitDepositRequest() {
+      const uid = sessionStorage.getItem('weex_client_email');
+      await syncAllCloud();
       const db = loadDB(); const u = db.users[uid]; if (!u) return alert('User not found.');
-      const method = document.getElementById('d-method').value;
+      const country = document.getElementById('d-country').value;
+      const methodSel = document.getElementById('d-method');
+      const methodId = methodSel.value;
+      const methodLabel = methodSel.options[methodSel.selectedIndex]?.text || methodId;
       const amt = +(parseFloat(document.getElementById('d-amount').value) || 0).toFixed(2);
-      const ref = document.getElementById('d-ref').value.trim();
-      if (amt <= 0 || !ref) return alert('Enter a valid amount and reference.');
+      if (amt <= 0) return alert('Enter a valid amount.');
       const ts = Date.now();
-      const dep = { id: 'dep-' + ts, uid, method, amount: amt, ref, proof: pendingDepositProof || '', proofName: pendingDepositProofName || '', status: 'pending', ts, updatedAt: ts, date: new Date(ts).toLocaleString() };
-      db.deposits.unshift(dep); saveDB(db);
+      const dep = {
+        id: 'dep-' + ts,
+        uid,
+        country,
+        methodId,
+        method: methodLabel,
+        amount: amt,
+        ref: '',
+        proof: '',
+        proofName: '',
+        status: 'waiting_for_account',
+        assignedAccountId: null,
+        assignedAccountSnapshot: null,
+        assignedAt: 0,
+        expiresAt: 0,
+        ts,
+        updatedAt: ts,
+        date: new Date(ts).toLocaleString()
+      };
+      activeDepositId = dep.id;
+      db.deposits.unshift(dep);
+      saveDB(db);
       await cloudPut(`deposits/${dep.id}`, dep);
-      await pushAdminNotif(`Deposit request: ${uid} submitted $${amt.toFixed(2)} via ${method} (${ref}).`);
-      document.getElementById('d-amount').value = ''; document.getElementById('d-ref').value = '';
+      await pushAdminNotif(`🔔 Account Request: ${uid} wants ${country} · ${methodLabel} for $${amt.toFixed(2)}.`);
+      document.getElementById('d-amount').value = '';
+      renderClientAll(); renderAdminAll();
+      showToast('Request Sent', 'Waiting for admin to assign a payment account...', 'info', 'trade');
+    }
+
+    async function submitDepositProof() {
+      const uid = sessionStorage.getItem('weex_client_email');
+      if (!activeDepositId) return alert('No active deposit request found.');
+      const ref = document.getElementById('d-ref').value.trim();
+      if (!ref) return alert('Enter TXID or reference note.');
+      await syncAllCloud();
+      const db = loadDB();
+      const dep = db.deposits.find(x => x.id === activeDepositId && x.uid === uid);
+      if (!dep || !canTransitionDeposit(dep.status, 'proof_submitted')) {
+        return alert('This deposit request is expired or already submitted.');
+      }
+      dep.ref = ref;
+      dep.proof = pendingDepositProof || '';
+      dep.proofName = pendingDepositProofName || '';
+      dep.status = 'proof_submitted';
+      dep.updatedAt = Date.now();
+      saveDB(db);
+      await cloudPut(`deposits/${dep.id}`, dep);
+      await pushAdminNotif(`📄 Proof Submitted: ${uid} submitted proof for $${Number(dep.amount).toFixed(2)} (${dep.method}, Ref: ${ref}).`);
+      document.getElementById('d-ref').value = '';
       const proofInp = document.getElementById('d-proof'); if (proofInp) proofInp.value = '';
       const proofPrev = document.getElementById('d-proof-preview'); if (proofPrev) proofPrev.innerHTML = '';
       pendingDepositProof = ''; pendingDepositProofName = '';
       renderClientAll(); renderAdminAll();
-      showToast('Deposit Submitted', `$${amt.toFixed(2)} via ${method} is pending admin approval.`, 'info', 'trade');
+      showToast('Proof Submitted', 'Waiting for admin verification.', 'win', 'win');
+    }
+
+    function openAssignAccountModal(depositId) {
+      const db = loadDB();
+      const dep = db.deposits.find(x => x.id === depositId);
+      if (!dep) return;
+      openAdminModal(`Assign Account & Approve — ${dep.uid}`, `
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+          Client Request: <strong>${dep.country || ''} · ${dep.method} · $${Number(dep.amount).toFixed(2)}</strong>
+        </div>
+        <div class="field">
+          <label>Account Title / Bank Name</label>
+          <input id="m-direct-title" type="text" placeholder="e.g. EasyPaisa / Meezan Bank / USDT TRC20" />
+        </div>
+        <div class="field">
+          <label>Account Holder Name</label>
+          <input id="m-direct-holder" type="text" placeholder="e.g. Ali Raza" />
+        </div>
+        <div class="field">
+          <label>Account Number / IBAN / Wallet Address</label>
+          <input id="m-direct-details" type="text" placeholder="e.g. 0300-1234567 or Txxx..." required />
+        </div>
+      `, async () => {
+        const title = document.getElementById('m-direct-title').value.trim();
+        const holder = document.getElementById('m-direct-holder').value.trim();
+        const details = document.getElementById('m-direct-details').value.trim();
+        if (!details && !title && !holder) return alert('Please enter account details.');
+        closeAdminModal();
+
+        const now = Date.now();
+        await syncAllCloud();
+        const curDb = loadDB();
+        const target = curDb.deposits.find(x => x.id === depositId);
+        if (!target) return;
+
+        target.status = 'unpaid';
+        target.assignedAccountSnapshot = { title, holder, details, method: target.method };
+        target.assignedAt = now;
+        target.updatedAt = now;
+        saveDB(curDb);
+
+        await cloudPut(`deposits/${depositId}`, target);
+        await pushClientNotif(target.uid, '✅ Account Assigned', `A payment account has been assigned for your $${Number(target.amount).toFixed(2)} (${target.method}) deposit.`, 'win');
+        showToast('Approved & Assigned', `${details || title} assigned to ${target.uid}`, 'win', 'win');
+        renderAdminAll();
+        renderClientAll();
+      }, 'Assign Account & Approve');
+    }
+
+    async function adminAssignAccountToDeposit(depositId, accountId, expiryMinutes = 15) {
+      const now = Date.now();
+      const expiresAt = now + expiryMinutes * 60 * 1000;
+      await syncAllCloud();
+      const db = loadDB();
+      const dep = db.deposits.find(x => x.id === depositId);
+      if (!dep || !canTransitionDeposit(dep.status, 'unpaid')) {
+        return showToast('Invalid Status', 'Is request par account assign nahi ho sakta.', 'loss', 'loss');
+      }
+
+      const accUrl = `${cloudBase()}/merchantAccounts/${accountId}.json`;
+      let acc = (db.merchantAccounts || []).find(m => m.id === accountId);
+      let etag = '*';
+      if (hasCloud()) {
+        try {
+          const accRes = await fetch(accUrl, { method: 'GET', headers: { 'X-Firebase-ETag': 'true' }, cache: 'no-store' });
+          etag = accRes.headers.get('ETag') || '*';
+          const remoteAcc = await accRes.json();
+          if (remoteAcc) acc = remoteAcc;
+        } catch {}
+      }
+
+      if (!acc || (acc.status === 'locked' && acc.assignedToRequestId)) {
+        return showToast('Account Busy', 'Yeh account pehle hi kisi aur user ko assigned hai!', 'loss', 'loss');
+      }
+
+      const lockedAcc = { ...acc, status: 'locked', assignedToRequestId: depositId, lockedUntil: expiresAt, updatedAt: now };
+      if (hasCloud()) {
+        const lockRes = await fetch(accUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'If-Match': etag },
+          body: JSON.stringify(lockedAcc)
+        });
+        if (lockRes.status === 412) {
+          return showToast('Race Condition Blocked', 'Yeh account abhi kisi aur request ko assign ho gaya.', 'loss', 'loss');
+        }
+      }
+
+      dep.status = 'unpaid';
+      dep.assignedAccountId = accountId;
+      dep.assignedAccountSnapshot = { title: acc.title || '', holder: acc.holder || '', details: acc.details || '', method: acc.method || dep.method };
+      dep.assignedAt = now;
+      dep.expiresAt = expiresAt;
+      dep.updatedAt = now;
+      const localAcc = (db.merchantAccounts || []).find(m => m.id === accountId);
+      if (localAcc) Object.assign(localAcc, lockedAcc);
+      saveDB(db);
+      await cloudPut(`deposits/${depositId}`, dep);
+      await pushClientNotif(dep.uid, '✅ Account Assigned', `Deposit #${dep.id} ke liye account assign ho gaya hai. ${expiryMinutes} min mein payment karein.`, 'win');
+      showToast('Account Assigned', `${acc.title || acc.details} assigned to ${dep.uid}`, 'win', 'win');
+      renderAdminAll(); renderClientAll();
+    }
+
+    async function releaseExpiredDeposits() {
+      const db = loadDB();
+      const now = Date.now();
+      let changed = false;
+      for (const dep of (db.deposits || [])) {
+        if (dep.status === 'unpaid' && dep.expiresAt && now > dep.expiresAt) {
+          dep.status = 'expired';
+          dep.updatedAt = now;
+          await cloudPut(`deposits/${dep.id}`, dep);
+          if (dep.assignedAccountId) {
+            const acc = (db.merchantAccounts || []).find(m => m.id === dep.assignedAccountId);
+            if (acc && acc.assignedToRequestId === dep.id) {
+              acc.status = 'available';
+              acc.assignedToRequestId = null;
+              acc.lockedUntil = 0;
+              acc.updatedAt = now;
+              await cloudPut(`merchantAccounts/${acc.id}`, acc);
+            }
+          }
+          changed = true;
+        }
+      }
+      if (changed) { saveDB(db); renderClientAll(); renderAdminAll(); }
     }
 
     async function submitWithdraw() {
@@ -2864,7 +3376,7 @@
     function renderAdminAll() {
       const db = loadDB(); const allUsers = Object.values(db.users);
       document.getElementById('a-kpi-users').textContent = allUsers.length;
-      document.getElementById('a-kpi-dep-pending').textContent = db.deposits.filter(d => d.status === 'pending').length;
+      document.getElementById('a-kpi-dep-pending').textContent = db.deposits.filter(d => ['pending', 'waiting_for_account', 'proof_submitted'].includes(d.status)).length;
       document.getElementById('a-kpi-pending').textContent = db.withdrawals.filter(w => w.status === 'pending').length;
       renderAdminNotifs();
 
@@ -2917,15 +3429,26 @@
         histBody.innerHTML = histOrders.map(o => `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${o.uid}')">${o.uid}</button></td><td>${o.pair}</td><td><span style="color:${o.dir==='BUY'?'var(--green)':'var(--red)'}; font-weight:700;">${o.dir}</span></td><td>${Number(o.amount).toFixed(2)}</td><td>${o.rate}%</td><td><span class="pill ${o.result==='WIN'?'pill-green':o.result==='LOSS'?'pill-red':'pill-neutral'}">${o.result}</span></td><td style="color:${o.pnl>0?'var(--green)':o.pnl<0?'var(--red)':'var(--muted)'}; font-weight:700;">${o.pnl>0?'+':''}${Number(o.pnl).toFixed(2)}</td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(o.ts)}</td><td><button type="button" class="btn-mini" title="Edit Result" onclick="openEditOrderModal('${o.id}')">✎</button></td></tr>`).join('') || '<tr><td colspan="9" style="color:var(--muted);">No order history</td></tr>';
       }
       renderAdminMerchantAccounts();
-      const depPending = db.deposits.filter(d => d.status === 'pending');
-      const depApproved = db.deposits.filter(d => d.status === 'approved');
+      const depPending = db.deposits.filter(d => ['pending', 'waiting_for_account', 'unpaid', 'proof_submitted'].includes(d.status));
+      const depApproved = db.deposits.filter(d => d.status === 'approved' || d.status === 'verified');
       const depRejected = db.deposits.filter(d => d.status === 'rejected');
       const depAppSum = depApproved.reduce((s, d) => s + Number(d.amount || 0), 0);
       if (document.getElementById('a-dep-kpi-pending')) document.getElementById('a-dep-kpi-pending').textContent = depPending.length;
       if (document.getElementById('a-dep-kpi-approved')) document.getElementById('a-dep-kpi-approved').textContent = '$' + depAppSum.toFixed(2);
       if (document.getElementById('a-dep-kpi-rejected')) document.getElementById('a-dep-kpi-rejected').textContent = depRejected.length;
       if (document.getElementById('a-dep-kpi-total')) document.getElementById('a-dep-kpi-total').textContent = db.deposits.length;
-      document.getElementById('a-dep-body').innerHTML = db.deposits.map(d => `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${d.uid}')">${d.uid}</button></td><td>${d.method}</td><td>$${Number(d.amount).toFixed(2)}</td><td>${d.ref}</td><td>${d.proof ? `<img src="${d.proof}" class="proof-thumb" onclick="viewProofModal('Proof — ${d.uid} (${d.ref})', ${JSON.stringify(d.proof)})" />` : '<span style="color:var(--muted); font-size:12px;">No proof</span>'}</td><td><span class="pill ${d.status==='approved'?'pill-green':d.status==='rejected'?'pill-red':'pill-yellow'}">${d.status}</span></td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(d.ts)}</td><td style="display:flex; gap:6px;">${d.status === 'pending' ? `<button class="btn-green" onclick="handleDeposit('${d.id}','approved')">Approve</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>` : '—'}</td></tr>`).join('') || '<tr><td colspan="8" style="color:var(--muted);">No deposits</td></tr>';
+      document.getElementById('a-dep-body').innerHTML = db.deposits.map(d => {
+        const snap = d.assignedAccountSnapshot;
+        const asgTxt = snap ? `<div style="font-size:11px;"><strong>${snap.title || 'Assigned'}</strong><div style="color:var(--muted);">${snap.details || ''}</div></div>` : '—';
+        const stCls = (d.status==='approved' || d.status==='verified') ? 'pill-green' : (d.status==='rejected' || d.status==='expired') ? 'pill-red' : 'pill-yellow';
+        let actHtml = '—';
+        if (d.status === 'waiting_for_account') {
+          actHtml = `<button class="btn-lime-sm" onclick="openAssignAccountModal('${d.id}')">Assign Acc</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
+        } else if (d.status === 'proof_submitted' || d.status === 'pending') {
+          actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','verified')">Verify</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
+        }
+        return `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${d.uid}')">${d.uid}</button></td><td><div>${d.country || 'GLOBAL'}</div><div style="font-size:11px; color:var(--muted);">${d.method}</div></td><td>$${Number(d.amount).toFixed(2)}</td><td>${asgTxt}</td><td>${d.ref || '—'}</td><td>${d.proof ? `<img src="${d.proof}" class="proof-thumb" onclick="viewProofModal('Proof — ${d.uid} (${d.ref})', ${JSON.stringify(d.proof)})" />` : '<span style="color:var(--muted); font-size:12px;">No proof</span>'}</td><td><span class="pill ${stCls}">${d.status}</span></td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(d.ts)}</td><td style="display:flex; gap:6px; flex-wrap:wrap;">${actHtml}</td></tr>`;
+      }).join('') || '<tr><td colspan="9" style="color:var(--muted);">No deposits</td></tr>';
       const wdPending = db.withdrawals.filter(w => w.status === 'pending');
       const wdApproved = db.withdrawals.filter(w => w.status === 'approved');
       const wdRejected = db.withdrawals.filter(w => w.status === 'rejected');
@@ -3096,21 +3619,35 @@
 
     async function handleDeposit(id, status) {
       await syncAllCloud();
-      const db = loadDB(); const d = db.deposits.find(x => x.id === id); if (!d || d.status !== 'pending') return;
-      const now = Date.now(); d.status = status; d.updatedAt = now;
+      const db = loadDB(); const d = db.deposits.find(x => x.id === id);
+      if (!d || ['verified', 'approved', 'rejected', 'expired'].includes(d.status)) return;
+      const now = Date.now();
+      d.status = status;
+      d.updatedAt = now;
       const u = db.users[d.uid];
-      if (status === 'approved' && u) {
+      const isOk = (status === 'approved' || status === 'verified');
+      if (isOk && u) {
         u.balance = +(u.balance + Number(d.amount)).toFixed(2);
         u.totalDeposits = +(Number(u.totalDeposits || 0) + Number(d.amount)).toFixed(2);
         u.withdrawableBalance = +(Number(u.withdrawableBalance ?? u.balance) + Number(d.amount)).toFixed(2);
         u.updatedAt = now;
         await cloudPut(`users/${emailKey(d.uid)}`, u);
       }
+      if (d.assignedAccountId) {
+        const acc = (db.merchantAccounts || []).find(m => m.id === d.assignedAccountId);
+        if (acc && acc.assignedToRequestId === d.id) {
+          acc.status = 'available';
+          acc.assignedToRequestId = null;
+          acc.lockedUntil = 0;
+          acc.updatedAt = now;
+          await cloudPut(`merchantAccounts/${acc.id}`, acc);
+        }
+      }
       saveDB(db); await cloudPut(`deposits/${d.id}`, d);
       await pushAdminNotif(`Deposit ${status}: $${d.amount} for ${d.uid}.`);
-      if (status === 'approved') await pushClientNotif(d.uid, '✅ Deposit Approved', `$${Number(d.amount).toFixed(2)} via ${d.method} has been added to your account.`, 'win');
+      if (isOk) await pushClientNotif(d.uid, '✅ Deposit Verified', `$${Number(d.amount).toFixed(2)} via ${d.method} has been added to your account.`, 'win');
       else await pushClientNotif(d.uid, '❌ Deposit Rejected', `Your $${Number(d.amount).toFixed(2)} deposit request was rejected.`, 'loss');
-      showToast('Deposit Updated', `$${d.amount} marked ${status}.`, status === 'approved' ? 'win' : 'loss', status === 'approved' ? 'win' : 'loss');
+      showToast('Deposit Updated', `$${d.amount} marked ${status}.`, isOk ? 'win' : 'loss', isOk ? 'win' : 'loss');
       renderAdminAll(); renderClientAll();
     }
 
@@ -3224,7 +3761,7 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
     setInterval(fetchPrices, 5000);
     setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
-    setInterval(syncAllCloud, 3000);
+    setInterval(() => { syncAllCloud(); releaseExpiredDeposits(); }, 3000);
   </script>
 </body>
 </html>
