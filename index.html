@@ -1073,80 +1073,11 @@
           <div class="card"><div style="font-size:11px; color:var(--muted);">Credit Score</div><h3 id="w-credit" style="margin-top:4px;">100</h3></div>
         </div>
         <div class="wallet-forms">
-          <div class="card" id="deposit-flow-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <h3>Add Payment / Deposit</h3>
-              <span id="dep-flow-pill" class="pill pill-neutral hidden">NEW</span>
-            </div>
-
-            <!-- STATE 1: Select Country -> Method -> Amount -->
-            <form id="dep-step-1" onsubmit="event.preventDefault(); submitDepositRequest();">
-              <div class="field" style="margin-top:0;">
-                <label for="d-country">Country</label>
-                <select id="d-country" onchange="onDepositCountryChange()">
-                  <option value="GLOBAL" selected>Global / Crypto</option>
-                  <option value="US">United States</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="AU">Australia</option>
-                  <option value="AE">United Arab Emirates (UAE)</option>
-                  <option value="SA">Saudi Arabia</option>
-                  <option value="PK">Pakistan</option>
-                  <option value="IN">India</option>
-                  <option value="BD">Bangladesh</option>
-                  <option value="MY">Malaysia</option>
-                  <option value="ID">Indonesia</option>
-                  <option value="PH">Philippines</option>
-                  <option value="NG">Nigeria</option>
-                  <option value="ZA">South Africa</option>
-                  <option value="TR">Turkey</option>
-                  <option value="EU">Europe (SEPA)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="d-method">Payment Method</label>
-                <select id="d-method"></select>
-              </div>
-              <div class="field">
-                <label for="d-amount">Deposit Amount (USD)</label>
-                <input id="d-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required />
-              </div>
-              <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Deposit Request</button>
-            </form>
-
-            <!-- STATE 2: Waiting for Account (Same jagah par notification) -->
-            <div id="dep-step-waiting" class="hidden" style="text-align:center; padding:22px 10px; background:var(--bg); border:1px solid var(--border); border-radius:12px;">
-              <div class="wait-spinner" style="margin:0 auto 10px;"></div>
-              <span class="pill pill-yellow">WAIT FOR ACCOUNT</span>
-              <div style="font-size:14px; font-weight:700; margin-top:8px;">Waiting for account... Admin has been notified.</div>
-              <div id="dep-wait-meta" style="font-size:12px; color:var(--muted); margin-top:4px;"></div>
-              <button type="button" class="btn-ghost" style="margin-top:12px; font-size:12px;" onclick="cancelActiveDepositRequest()">Cancel Request</button>
-            </div>
-
-            <!-- STATE 3: Admin ne account dal kar Approve kar diya -> Assigned Account Show -->
-            <div id="dep-step-assigned" class="hidden">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span id="dep-active-status" class="pill pill-green">ACCOUNT ASSIGNED</span>
-              </div>
-              <div id="dep-assigned-account-box" class="merchant-box"></div>
-              <form id="dep-proof-form" onsubmit="event.preventDefault(); submitDepositProof();" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
-                <div class="field" style="margin-top:0;">
-                  <label for="d-ref">Payment Reference / TXID</label>
-                  <input id="d-ref" type="text" placeholder="Enter transaction ID or sender name" required />
-                </div>
-                <div class="field">
-                  <label for="d-proof">Upload Payment Screenshot</label>
-                  <input id="d-proof" type="file" accept="image/*" onchange="handleProofFileChange(this)" required />
-                  <div id="d-proof-preview" style="margin-top:8px;"></div>
-                </div>
-                <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Payment Proof</button>
-              </form>
-              <div id="dep-proof-submitted-box" class="hidden" style="margin-top:12px; padding:12px; background:var(--bg); border:1px solid var(--border); border-radius:10px; text-align:center;">
-                <span class="pill pill-yellow">PROOF SUBMITTED</span>
-                <div style="font-size:13px; margin-top:6px;">Payment screenshot sent! Waiting for admin to mark as paid.</div>
-              </div>
-              <button type="button" class="btn-ghost" style="width:100%; margin-top:12px; font-size:12px;" onclick="startNewDepositFlow()">Start New Deposit Request</button>
-            </div>
+          <div class="card" id="deposit-flow-card" style="display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:28px 20px; gap:12px;">
+            <div style="width:52px; height:52px; border-radius:14px; background:var(--lime-dim); border:1px solid var(--lime-border); display:grid; place-items:center; font-size:24px;">💬</div>
+            <h3 style="margin:0;">Add Payment / Deposit</h3>
+            <p style="color:var(--muted); font-size:13px; max-width:290px; line-height:1.5;">For fast and secure deposits, please contact our support team directly in live chat.</p>
+            <button type="button" class="btn" style="width:100%; max-width:260px; margin-top:6px;" onclick="jumpClientTab('chat')">Go to Chat for Deposit</button>
           </div>
           <div class="card">
             <h3 style="margin-bottom:10px;">Withdraw Request</h3>
@@ -1192,7 +1123,7 @@
             </form>
           </div>
         </div>
-        <div class="card" style="margin-top:14px;"><h4 style="margin-bottom:10px;">Recent Deposits</h4><div id="d-recent"></div></div>
+        
         <div class="card" style="margin-top:14px;"><h4 style="margin-bottom:10px;">Recent Withdrawals</h4><div id="w-recent"></div></div>
       </div>
 
@@ -3772,7 +3703,7 @@
       renderClientOrderHistory(uid, db);
       const myDep = db.deposits.filter(d => d.uid === uid);
       renderClientMerchantAccounts();
-      document.getElementById('d-recent').innerHTML = myDep.length ? myDep.map(d => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${d.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${d.method} · ${d.ref} · ${d.date}</span>${d.proof ? `<div><img src="${d.proof}" class="proof-thumb" style="margin-top:4px;" onclick="viewProofModal('Deposit Proof — ${d.ref}', ${JSON.stringify(d.proof)})" /></div>` : ''}</div><span class="pill ${d.status==='approved'?'pill-green':d.status==='rejected'?'pill-red':'pill-yellow'}">${d.status}</span></div>`).join('') : '<div style="color:var(--muted);">No deposits yet.</div>';
+      const dRecentEl = document.getElementById('d-recent'); if (dRecentEl) dRecentEl.innerHTML = '';
       const myWd = db.withdrawals.filter(w => w.uid === uid);
       document.getElementById('w-recent').innerHTML = myWd.length ? myWd.map(w => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${w.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${w.country || ''} ${w.method ? '· '+w.method : ''} · ${w.date}</span>${w.accountDetails ? `<div style="font-size:11px; color:var(--muted);">${w.accountDetails}</div>` : ''}${w.qrCode ? `<div><img src="${w.qrCode}" class="proof-thumb" style="margin-top:4px;" onclick="viewProofModal('Withdraw QR', ${JSON.stringify(w.qrCode)})" /></div>` : ''}<div style="font-size:12px; color:var(--red);">${w.reason !== '—' ? 'Reason: '+w.reason : ''}</div></div><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></div>`).join('') : '<div style="color:var(--muted);">No withdrawals yet.</div>';
       renderClientChat();
@@ -4369,7 +4300,7 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
     setInterval(fetchPrices, 5000);
     setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
-    setInterval(() => { syncAllCloud(); releaseExpiredDeposits(); }, 3000);
+    setInterval(() => { if (!document.hidden) { syncAllCloud(); } }, 15000);
   </script>
 <script>
     // v5 Instant Client <-> Admin Sync & Trade Nav Guard
@@ -4477,12 +4408,12 @@
         if (activeCount > 1) {
           window.normalizeNavActive('home');
         }
-        startSSE();
+        // startSSE(); // Disabled to save Firebase bandwidth
         setInterval(() => {
           if (!document.hidden && typeof window.syncAllCloud === 'function') {
             window.syncAllCloud();
           }
-        }, 1200);
+        }, 10000);
       });
     })();
 </script>
