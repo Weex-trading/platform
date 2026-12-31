@@ -2006,87 +2006,255 @@
       } catch { return false; }
     }
 
+    async function cloudGet(path, params = '') {
+      if (!hasCloud()) return null;
+      try {
+        const qs = params ? `?${params}&t=${Date.now()}` : `?t=${Date.now()}`;
+        const res = await fetch(`${cloudBase()}/${path}.json${qs}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) { return null; }
+    }
+
+    function mergeDepositsLight(localList, remoteObj) {
+      const map = new Map();
+      (localList || []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+      if (remoteObj && typeof remoteObj === 'object') {
+        Object.values(remoteObj).forEach(x => {
+          if (!x || !x.id) return;
+          const cur = map.get(x.id);
+          const incoming = { ...x };
+          // Proof images are intentionally excluded from regular sync.
+          // Preserve an already-cached local proof until it is requested on demand.
+          if (cur && cur.proof && !incoming.proof) incoming.proof = cur.proof;
+          if (!cur || (incoming.updatedAt || incoming.ts || 0) >= (cur.updatedAt || cur.ts || 0)) {
+            map.set(x.id, incoming);
+          }
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    }
+
+    async function loadDepositProof(depositId, title) {
+      if (!depositId || !hasCloud()) return;
+      const remote = await cloudGet(`deposits/${depositId}`);
+      const proof = remote && remote.proof;
+      if (!proof) {
+        showToast('No Proof', 'Is deposit ke saath payment screenshot available nahi hai.', 'info', 'info');
+        return;
+      }
+      const db = loadDB();
+      const local = (db.deposits || []).find(d => d.id === depositId);
+      if (local) {
+        local.proof = proof;
+        db.deposits = db.deposits || [];
+        saveDB(db);
+      }
+      viewProofModal(title || 'Payment Screenshot', proof);
+    }
+
     async function syncAllCloud() {
       const badge = document.getElementById('cloud-status');
-      if (!hasCloud()) { if (badge) { badge.textContent = 'Cloud: Not set'; badge.className = 'pill pill-yellow'; } return; }
+      if (!hasCloud()) {
+        if (badge) { badge.textContent = 'Cloud: Not set'; badge.className = 'pill pill-yellow'; }
+        return;
+      }
+
       try {
-        const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error('cloud read failed');
-        const remote = await res.json();
-        if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; } hideErrorBar();
-        if (!remote) return;
-
         const db = loadDB();
-        const remoteUsers = normalizeUsers(remote.users);
-        applyRemoteUsersMerge(db, remoteUsers);
-        db.orders = mergeById(db.orders, remote.orders);
-        db.deposits = mergeById(db.deposits, remote.deposits);
-        db.withdrawals = mergeById(db.withdrawals, remote.withdrawals);
-        db.notifications = mergeById(db.notifications, remote.notifications).slice(0, 100);
-        db.clientNotifications = mergeById(db.clientNotifications, remote.clientNotifications).slice(0, 200);
-        const deletedMerchants = new Set(getDeletedMerchantIds());
-        if (remote.merchantAccounts && typeof remote.merchantAccounts === 'object') {
-          const remoteList = Object.values(remote.merchantAccounts)
-            .filter(m => m && m.id && !m._deleted && !deletedMerchants.has(m.id))
-            .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          db.merchantAccounts = remoteList;
-        } else {
-          db.merchantAccounts = [];
-        }
-        const mergedChats = normalizeChats(db.chats, db.users);
-        const remoteChats = normalizeChats(remote.chats, db.users);
-        Object.entries(remoteChats).forEach(([em, msgs]) => {
-          const cur = mergedChats[em] || [];
-          const seen = new Set(cur.map(m => `${m.sender}|${m.ts}|${m.text}`));
-          msgs.forEach(m => { const sig = `${m.sender}|${m.ts}|${m.text}`; if (!seen.has(sig)) { seen.add(sig); cur.push(m); } });
-          mergedChats[em] = cur;
-        });
-        db.chats = mergedChats;
-        saveDB(db);
+        const isAdmin = !document.getElementById('admin-app')?.classList.contains('hidden');
+        const isClient = !document.getElementById('client-app')?.classList.contains('hidden');
 
-        const uid = sessionStorage.getItem('weex_client_email');
-        if (uid) {
-          checkTradeResultsForClient(uid, db.orders);
-          checkClientNotifications(uid, db.clientNotifications);
-          const myMsgs = db.chats[uid] || [];
-          const lastMsg = myMsgs[myMsgs.length - 1];
-          if (lastClientChatCount !== null && myMsgs.length > lastClientChatCount && lastMsg && lastMsg.sender === 'admin') {
-            showToast('💬 Support Reply', lastMsg.text.slice(0, 90), 'info', 'info');
+        if (isAdmin) {
+          // Sync only the data required by the currently visible admin section.
+          const activePanel = ['dash','orders','deposits','withdrawals','users','user-detail','chat']
+            .find(t => !document.getElementById(`atab-${t}`)?.classList.contains('hidden')) || 'dash';
+
+          const jobs = [];
+
+          if (activePanel === 'dash') {
+            jobs.push(
+              cloudGet('users'),
+              cloudGet('orders'),
+              cloudGet('deposits'),
+              cloudGet('withdrawals'),
+              cloudGet('notifications'),
+              cloudGet('merchantAccounts')
+            );
+          } else if (activePanel === 'orders') {
+            jobs.push(cloudGet('orders'), cloudGet('users'));
+          } else if (activePanel === 'deposits') {
+            jobs.push(cloudGet('deposits'), cloudGet('merchantAccounts'));
+          } else if (activePanel === 'withdrawals') {
+            jobs.push(cloudGet('withdrawals'));
+          } else if (activePanel === 'users') {
+            jobs.push(cloudGet('users'));
+          } else if (activePanel === 'user-detail' && activeDetailEmail) {
+            const key = emailKey(activeDetailEmail);
+            jobs.push(
+              cloudGet(`users/${key}`),
+              cloudGet('orders', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(activeDetailEmail))}`),
+              cloudGet('deposits', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(activeDetailEmail))}`),
+              cloudGet('withdrawals', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(activeDetailEmail))}`),
+              cloudGet(`chats/${key}`)
+            );
+          } else if (activePanel === 'chat') {
+            jobs.push(cloudGet('users'), cloudGet('chats'));
           }
-          lastClientChatCount = myMsgs.length;
+
+          const results = await Promise.all(jobs);
+
+          if (activePanel === 'dash') {
+            const [users, orders, deposits, withdrawals, notifications, merchantAccounts] = results;
+            if (users) db.users = normalizeUsers(users);
+            if (orders) db.orders = mergeById(db.orders, orders);
+            if (deposits) db.deposits = mergeDepositsLight(db.deposits, Object.fromEntries(
+              Object.entries(deposits).map(([id, d]) => [id, d && typeof d === 'object' ? (({proof, ...rest}) => rest)(d) : d])
+            ));
+            if (withdrawals) db.withdrawals = mergeById(db.withdrawals, withdrawals);
+            if (notifications) db.notifications = mergeById(db.notifications, notifications).slice(0, 100);
+            if (merchantAccounts) {
+              const deleted = new Set(getDeletedMerchantIds());
+              db.merchantAccounts = Object.values(merchantAccounts || {})
+                .filter(m => m && m.id && !m._deleted && !deleted.has(m.id))
+                .sort((a,b) => (b.ts || 0) - (a.ts || 0));
+            }
+          } else if (activePanel === 'orders') {
+            const [orders, users] = results;
+            if (orders) db.orders = mergeById(db.orders, orders);
+            if (users) db.users = normalizeUsers(users);
+          } else if (activePanel === 'deposits') {
+            const [deposits, merchantAccounts] = results;
+            if (deposits) {
+              const light = {};
+              Object.entries(deposits || {}).forEach(([id, d]) => {
+                if (!d || typeof d !== 'object') return;
+                const { proof, ...rest } = d;
+                light[id] = rest;
+              });
+              db.deposits = mergeDepositsLight(db.deposits, light);
+            }
+            if (merchantAccounts) {
+              const deleted = new Set(getDeletedMerchantIds());
+              db.merchantAccounts = Object.values(merchantAccounts || {})
+                .filter(m => m && m.id && !m._deleted && !deleted.has(m.id))
+                .sort((a,b) => (b.ts || 0) - (a.ts || 0));
+            }
+          } else if (activePanel === 'withdrawals') {
+            if (results[0]) db.withdrawals = mergeById(db.withdrawals, results[0]);
+          } else if (activePanel === 'users') {
+            if (results[0]) db.users = normalizeUsers(results[0]);
+          } else if (activePanel === 'user-detail' && activeDetailEmail) {
+            const [user, orders, deposits, withdrawals, chat] = results;
+            if (user) db.users = normalizeUsers({ [activeDetailEmail]: user });
+            if (orders) db.orders = mergeById(db.orders, orders);
+            if (deposits) db.deposits = mergeDepositsLight(db.deposits, Object.fromEntries(
+              Object.entries(deposits).map(([id, d]) => {
+                if (!d || typeof d !== 'object') return [id, d];
+                const { proof, ...rest } = d;
+                return [id, rest];
+              })
+            ));
+            if (withdrawals) db.withdrawals = mergeById(db.withdrawals, withdrawals);
+            if (chat) db.chats = { ...db.chats, ...normalizeChats({ [emailKey(activeDetailEmail)]: chat }, db.users) };
+          } else if (activePanel === 'chat') {
+            const [users, chats] = results;
+            if (users) db.users = normalizeUsers(users);
+            if (chats) db.chats = normalizeChats(chats, db.users);
+          }
+
+          saveDB(db);
+        } else if (isClient) {
+          // Client sync is user-scoped: never download the whole database.
+          const uid = sessionStorage.getItem('weex_client_email');
+          if (uid) {
+            const key = emailKey(uid);
+            const tab = sessionStorage.getItem(CLIENT_TAB_KEY) || localStorage.getItem(CLIENT_TAB_KEY) || 'home';
+            const jobs = [cloudGet(`users/${key}`), cloudGet(`clientNotifications/${key}`)];
+
+            if (['home','trade','orders'].includes(tab)) {
+              jobs.push(cloudGet('orders', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(uid))}`));
+            }
+            if (tab === 'wallet') {
+              jobs.push(
+                cloudGet('deposits', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(uid))}`),
+                cloudGet('withdrawals', `orderBy=${encodeURIComponent(JSON.stringify('uid'))}&equalTo=${encodeURIComponent(JSON.stringify(uid))}`)
+              );
+            }
+            if (tab === 'chat') jobs.push(cloudGet(`chats/${key}`));
+
+            const results = await Promise.all(jobs);
+            let i = 0;
+            const user = results[i++];
+            const clientNotifs = results[i++];
+
+            if (user) {
+              const normalized = normalizeUsers({ [uid]: user });
+              if (normalized[uid]) db.users[uid] = normalized[uid];
+            }
+            if (clientNotifs) db.clientNotifications = mergeById(db.clientNotifications, clientNotifs).slice(0, 200);
+
+            if (['home','trade','orders'].includes(tab)) {
+              const orders = results[i++];
+              if (orders) db.orders = mergeById(db.orders, orders);
+            }
+            if (tab === 'wallet') {
+              const deposits = results[i++];
+              const withdrawals = results[i++];
+              if (deposits) {
+                const light = {};
+                Object.entries(deposits || {}).forEach(([id, d]) => {
+                  if (!d || typeof d !== 'object') return;
+                  const { proof, ...rest } = d;
+                  light[id] = rest;
+                });
+                db.deposits = mergeDepositsLight(db.deposits, light);
+              }
+              if (withdrawals) db.withdrawals = mergeById(db.withdrawals, withdrawals);
+            }
+            if (tab === 'chat') {
+              const chat = results[i++];
+              if (chat) db.chats = { ...db.chats, ...normalizeChats({ [key]: chat }, db.users) };
+            }
+
+            saveDB(db);
+
+            checkTradeResultsForClient(uid, db.orders);
+            checkClientNotifications(uid, db.clientNotifications);
+            const myMsgs = db.chats[uid] || [];
+            const lastMsg = myMsgs[myMsgs.length - 1];
+            if (lastClientChatCount !== null && myMsgs.length > lastClientChatCount && lastMsg && lastMsg.sender === 'admin') {
+              showToast('💬 Support Reply', lastMsg.text.slice(0, 90), 'info', 'info');
+            }
+            lastClientChatCount = myMsgs.length;
+
+            if (!document.getElementById('client-app').classList.contains('hidden')) {
+              renderClientAll();
+              syncActiveTradeTimer();
+            }
+          }
         }
 
-        const isAdminActive = !document.getElementById('admin-app').classList.contains('hidden');
-        if (isAdminActive) {
-          const unreadNotifs = db.notifications.filter(n => !n.read).length;
-          if (lastAdminNotifCount !== null && unreadNotifs > lastAdminNotifCount) {
-            const newest = db.notifications.find(n => !n.read);
+        if (badge) {
+          badge.textContent = 'Cloud: Connected';
+          badge.className = 'pill pill-green';
+        }
+        hideErrorBar();
+
+        if (isAdmin) {
+          const current = loadDB();
+          const unread = (current.notifications || []).filter(n => !n.read).length;
+          if (lastAdminNotifCount !== null && unread > lastAdminNotifCount) {
+            const newest = (current.notifications || []).find(n => !n.read);
             if (newest) showToast('🔔 Admin Alert', newest.text.slice(0, 95), 'info', 'info');
           }
-          lastAdminNotifCount = unreadNotifs;
+          lastAdminNotifCount = unread;
+          renderAdminAll();
         }
-
-        if (!document.getElementById('client-app').classList.contains('hidden')) { renderClientAll(); syncActiveTradeTimer(); }
-        if (isAdminActive) renderAdminAll();
-      } catch {
-        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; } showErrorBar('Connection lost or server error. Click Refresh to retry.');
+      } catch (err) {
+        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; }
+        showErrorBar('Cloud sync failed. Local data is still available.');
       }
-    }
-
-    async function pushAdminNotif(text) {
-      const ts = Date.now();
-      const item = { id: 'n-' + ts + '-' + Math.random().toString(36).slice(2, 6), text, ts, updatedAt: ts, time: new Date(ts).toLocaleTimeString(), read: false };
-      const db = loadDB(); db.notifications = [item, ...db.notifications].slice(0, 100); saveDB(db);
-      renderAdminNotifs(); await cloudPut(`notifications/${item.id}`, item);
-      if (typeof window.notifyInstantUpdate === 'function') window.notifyInstantUpdate('admin_notif');
-    }
-
-    async function clearAdminNotifs() {
-      const db = loadDB(); const now = Date.now();
-      db.notifications.forEach(n => { n.read = true; n.updatedAt = now; });
-      saveDB(db); lastAdminNotifCount = 0; renderAdminNotifs();
-      showToast('Notifications', 'All admin alerts marked as read.', 'info', 'info');
-      if (hasCloud()) { const map = {}; db.notifications.forEach(n => { map[n.id] = n; }); await cloudPut('notifications', map); }
     }
 
     function renderAdminNotifs() {
@@ -3888,7 +4056,7 @@
         } else if (d.status === 'proof_submitted' || d.status === 'pending') {
           actHtml = `<button class="btn-green" onclick="handleDeposit('${d.id}','verified')">Mark Paid</button><button class="btn-red" onclick="handleDeposit('${d.id}','rejected')">Reject</button>`;
         }
-        return `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${d.uid}')">${d.uid}</button></td><td><div>${d.country || 'GLOBAL'}</div><div style="font-size:11px; color:var(--muted);">${d.method}</div></td><td>$${Number(d.amount).toFixed(2)}</td><td>${asgTxt}</td><td>${d.ref || '—'}</td><td>${d.proof ? `<img src="${d.proof}" class="proof-thumb" onclick="viewProofModal('Proof — ${d.uid} (${d.ref})', ${JSON.stringify(d.proof)})" />` : '<span style="color:var(--muted); font-size:12px;">No proof</span>'}</td><td><span class="pill ${stCls}">${d.status}</span></td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(d.ts)}</td><td style="display:flex; gap:6px; flex-wrap:wrap;">${actHtml}</td></tr>`;
+        return `<tr><td><button type="button" class="client-link" onclick="openUserDetail('${d.uid}')">${d.uid}</button></td><td><div>${d.country || 'GLOBAL'}</div><div style="font-size:11px; color:var(--muted);">${d.method}</div></td><td>$${Number(d.amount).toFixed(2)}</td><td>${asgTxt}</td><td>${d.ref || '—'}</td><td>${d.proof ? `<img src="${d.proof}" class="proof-thumb" onclick="viewProofModal('Proof — ${d.uid} (${d.ref})', ${JSON.stringify(d.proof)})" />` : (d.proofName ? `<button class="btn-mini" onclick="loadDepositProof('${d.id}','Proof — ${d.uid} (${d.ref})')">View</button>` : '<span style="color:var(--muted); font-size:12px;">No proof</span>')}</td><td><span class="pill ${stCls}">${d.status}</span></td><td style="color:var(--muted); white-space:nowrap;">${formatJoined(d.ts)}</td><td style="display:flex; gap:6px; flex-wrap:wrap;">${actHtml}</td></tr>`;
       }).join('') || '<tr><td colspan="9" style="color:var(--muted);">No deposits</td></tr>';
       const wdPending = db.withdrawals.filter(w => w.status === 'pending');
       const wdApproved = db.withdrawals.filter(w => w.status === 'approved');
@@ -4238,6 +4406,7 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
     setInterval(fetchPrices, 5000);
     setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
+    // Single cloud sync timer: all other updates are event/focus/visibility driven.
     setInterval(() => { if (!document.hidden) { syncAllCloud(); } }, 15000);
   </script>
 <script>
@@ -4347,11 +4516,7 @@
           window.normalizeNavActive('home');
         }
         // startSSE(); // Disabled to save Firebase bandwidth
-        setInterval(() => {
-          if (!document.hidden && typeof window.syncAllCloud === 'function') {
-            window.syncAllCloud();
-          }
-        }, 10000);
+
       });
     })();
 </script>
