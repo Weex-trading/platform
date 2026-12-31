@@ -38,6 +38,8 @@ export default function AdminDashboardPage() {
   // Detail controls
   const [newPass, setNewPass] = useState('');
   const [finVal, setFinVal] = useState('');
+  const [creditVal, setCreditVal] = useState('');
+  const [planVal, setPlanVal] = useState('');
 
   const cloudGet = async (path = '') => {
     if (!CLOUD_DB_URL) return null;
@@ -83,6 +85,13 @@ export default function AdminDashboardPage() {
     const saved = sessionStorage.getItem('weex_admin_authed');
     if (saved) { setAuthedEmail(saved); loadAll(); }
   }, [loadAll]);
+
+  // Auto-poll every 10 seconds so admin receives live trade/deposit/chat notifications automatically
+  useEffect(() => {
+    if (!authedEmail) return;
+    const id = setInterval(loadAll, 10000);
+    return () => clearInterval(id);
+  }, [authedEmail, loadAll]);
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -174,6 +183,11 @@ export default function AdminDashboardPage() {
     loadAll();
   }
 
+  async function deleteMerchant(id) {
+    await cloudPut(`merchantAccounts/${id}`, { _deleted: true });
+    loadAll();
+  }
+
   async function updateUserField(u, patch) {
     await cloudPut(`users/${emailKey(u.email)}`, { ...u, ...patch, updatedAt: Date.now() });
     loadAll();
@@ -186,6 +200,11 @@ export default function AdminDashboardPage() {
     await cloudPut(`chats/${emailKey(chatUid)}`, next);
     await pushClientNotif(chatUid, 'Support Reply', chatReply.trim(), 'info');
     setChatReply(''); loadAll();
+  }
+
+  async function clearNotifs() {
+    await cloudPut('notifications', {});
+    setNotifs([]);
   }
 
   if (!authedEmail) {
@@ -211,17 +230,23 @@ export default function AdminDashboardPage() {
   const allUsers = Object.values(users);
   const filteredUsers = allUsers.filter((u) => !userSearch || u.email.includes(userSearch.toLowerCase()) || (u.name || '').toLowerCase().includes(userSearch.toLowerCase()));
   const detailUser = users[detailEmail];
+  const openOrdersCount = orders.filter((o) => o.result === 'OPEN').length;
 
   return (
     <div className="admin-shell">
       <aside className="sidebar">
         <div className="logo"><span className="logo-badge">W</span><div>WeeX<div style={{ fontSize: 9, color: 'var(--muted)' }}>ADMIN PANEL</div></div></div>
         <div className="side-nav">
-          {['dash', 'orders', 'deposits', 'withdrawals', 'users', 'chat'].map((t) => (
-            <button key={t} className={`side-btn ${tab === t ? 'active' : ''}`} onClick={() => { setTab(t); setDetailEmail(''); }}>
-              {t.toUpperCase()}
-            </button>
-          ))}
+          <button className={`side-btn ${tab === 'dash' ? 'active' : ''}`} onClick={() => { setTab('dash'); setDetailEmail(''); }}>
+            DASHBOARD {notifs.length > 0 && <span className="notif-badge">{notifs.length}</span>}
+          </button>
+          <button className={`side-btn ${tab === 'orders' ? 'active' : ''}`} onClick={() => { setTab('orders'); setDetailEmail(''); }}>
+            ORDERS {openOrdersCount > 0 && <span className="notif-badge">{openOrdersCount}</span>}
+          </button>
+          <button className={`side-btn ${tab === 'deposits' ? 'active' : ''}`} onClick={() => { setTab('deposits'); setDetailEmail(''); }}>DEPOSITS</button>
+          <button className={`side-btn ${tab === 'withdrawals' ? 'active' : ''}`} onClick={() => { setTab('withdrawals'); setDetailEmail(''); }}>WITHDRAWALS</button>
+          <button className={`side-btn ${tab === 'users' ? 'active' : ''}`} onClick={() => { setTab('users'); setDetailEmail(''); }}>USERS</button>
+          <button className={`side-btn ${tab === 'chat' ? 'active' : ''}`} onClick={() => { setTab('chat'); setDetailEmail(''); }}>CHAT</button>
         </div>
         <div className="admin-footer">
           <div style={{ fontSize: 12, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{authedEmail}</div>
@@ -251,16 +276,19 @@ export default function AdminDashboardPage() {
             <h2 style={{ marginBottom: 14 }}>Admin Dashboard</h2>
             <div className="kpi-grid">
               <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Registered Clients</div><h2>{allUsers.length}</h2></div>
-              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Open Orders</div><h2 style={{ color: 'var(--lime)' }}>{orders.filter((o) => o.result === 'OPEN').length}</h2></div>
+              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Open Orders</div><h2 style={{ color: 'var(--lime)' }}>{openOrdersCount}</h2></div>
               <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Pending Deposits</div><h2 style={{ color: 'var(--green)' }}>{deposits.filter((d) => ['waiting_for_account', 'proof_submitted'].includes(d.status)).length}</h2></div>
               <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Pending Withdrawals</div><h2 style={{ color: 'var(--yellow)' }}>{withdrawals.filter((w) => w.status === 'pending').length}</h2></div>
             </div>
             <div className="card">
-              <h4 style={{ marginBottom: 10 }}>Live Notifications ({notifs.length})</h4>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h4>Live Notifications ({notifs.length}) — Auto-syncs every 10s</h4>
+                {notifs.length > 0 && <button className="btn-mini" onClick={clearNotifs}>Clear All</button>}
+              </div>
               <div className="notif-list">
-                {notifs.slice(0, 20).map((n) => (
+                {notifs.length ? notifs.slice(0, 40).map((n) => (
                   <div key={n.id} className="notif-item"><span>{n.text}</span><span style={{ color: 'var(--muted)' }}>{n.time}</span></div>
-                ))}
+                )) : <div style={{ color: 'var(--muted)', fontSize: 13 }}>No notifications yet.</div>}
               </div>
             </div>
           </div>
@@ -313,6 +341,7 @@ export default function AdminDashboardPage() {
                 {merchants.map((m) => (
                   <div key={m.id} className="merchant-item">
                     <div><span className="pill pill-neutral">{m.country} · {m.method}</span> <strong>{m.title}</strong> ({m.holder}) — {m.details}</div>
+                    <button className="btn-red" onClick={() => deleteMerchant(m.id)}>Delete</button>
                   </div>
                 ))}
               </div>
@@ -377,7 +406,7 @@ export default function AdminDashboardPage() {
                     <td style={{ color: 'var(--lime)', fontWeight: 700 }}>${Number(u.balance || 0).toFixed(2)}</td>
                     <td><span className={`pill ${u.isFrozen ? 'pill-red' : 'pill-green'}`}>{u.isFrozen ? 'Frozen' : 'Active'}</span></td>
                     <td style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn-amber-sm" onClick={() => setDetailEmail(u.email)}>👁 VIEW</button>
+                      <button className="btn-amber-sm" onClick={() => { setDetailEmail(u.email); setCreditVal(String(u.credit ?? 100)); setPlanVal(u.plan || ''); }}>👁 VIEW</button>
                       <button className="btn-mini" onClick={() => updateUserField(u, { isFrozen: !u.isFrozen })}>{u.isFrozen ? 'Unfreeze' : 'Freeze'}</button>
                     </td>
                   </tr>
@@ -403,6 +432,20 @@ export default function AdminDashboardPage() {
                   <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                     <input type="number" placeholder="New balance" value={finVal} onChange={(e) => setFinVal(e.target.value)} />
                     <button className="btn" onClick={() => { updateUserField(detailUser, { balance: +(parseFloat(finVal) || 0).toFixed(2) }); setFinVal(''); }}>SET</button>
+                  </div>
+                </div>
+                <div className="ud-fin-card">
+                  <div>Credit Score: <strong>{detailUser.credit ?? 100}</strong></div>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <input type="number" value={creditVal} onChange={(e) => setCreditVal(e.target.value)} />
+                    <button className="btn" onClick={() => updateUserField(detailUser, { credit: parseInt(creditVal, 10) || 100 })}>SET</button>
+                  </div>
+                </div>
+                <div className="ud-fin-card">
+                  <div>Plan: <strong>{detailUser.plan || 'Starter'}</strong></div>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <input type="text" value={planVal} onChange={(e) => setPlanVal(e.target.value)} />
+                    <button className="btn" onClick={() => updateUserField(detailUser, { plan: planVal })}>SET</button>
                   </div>
                 </div>
                 <div className="ud-fin-card">

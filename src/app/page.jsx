@@ -11,6 +11,7 @@ export default function ClientTerminalPage() {
   const [tab, setTab] = useState('home');
   const [pairs, setPairs] = useState(PAIRS);
   const [selectedPair, setSelectedPair] = useState(PAIRS[0]);
+  const [tf, setTf] = useState('1m');
   const [search, setSearch] = useState('');
   const [tradeAmt, setTradeAmt] = useState('1000');
   const [tradeDur, setTradeDur] = useState({ rate: 30, sec: 60 });
@@ -41,7 +42,6 @@ export default function ClientTerminalPage() {
   const [dRef, setDRef] = useState('');
   const [dProof, setDProof] = useState('');
   const [wAmount, setWAmount] = useState('');
-
   const [ohFilter, setOhFilter] = useState('all');
 
   const cloudGet = async (path) => {
@@ -64,17 +64,36 @@ export default function ClientTerminalPage() {
     } catch { return false; }
   };
 
+  // Strict per-user sanitization: never expose admin-only fields in client state
+  const sanitizeUser = (u) => {
+    if (!u) return null;
+    return {
+      name: u.name || '',
+      email: u.email || '',
+      phone: u.phone || '—',
+      balance: Number(u.balance || 0),
+      frozen: Number(u.frozen || 0),
+      credit: u.credit ?? 100,
+      plan: u.plan || 'Starter (60s · 30%)',
+      isFrozen: Boolean(u.isFrozen),
+      tradingDisabled: Boolean(u.tradingDisabled),
+      withdrawRestricted: Boolean(u.withdrawRestricted),
+      joinedAt: u.joinedAt || Date.now(),
+    };
+  };
+
   const syncProfile = useCallback(async (em) => {
     if (!em) return;
+    const key = emailKey(em);
     const [u, allOrders, allDeps, allWds, allNotifs, msgs] = await Promise.all([
-      cloudGet(`users/${emailKey(em)}`),
+      cloudGet(`users/${key}`),
       cloudGet('orders'),
       cloudGet('deposits'),
       cloudGet('withdrawals'),
       cloudGet('clientNotifications'),
-      cloudGet(`chats/${emailKey(em)}`),
+      cloudGet(`chats/${key}`),
     ]);
-    if (u) setUser(u);
+    if (u) setUser(sanitizeUser(u));
     if (allOrders) setOrders(Object.values(allOrders).filter((o) => o && o.uid === em).sort((a, b) => (b.ts || 0) - (a.ts || 0)));
     if (allDeps) setDeposits(Object.values(allDeps).filter((d) => d && d.uid === em).sort((a, b) => (b.ts || 0) - (a.ts || 0)));
     if (allWds) setWithdrawals(Object.values(allWds).filter((w) => w && w.uid === em).sort((a, b) => (b.ts || 0) - (a.ts || 0)));
@@ -107,14 +126,14 @@ export default function ClientTerminalPage() {
   useEffect(() => {
     const fetchKlines = async () => {
       try {
-        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${selectedPair.sym}&interval=1m&limit=40`);
+        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${selectedPair.sym}&interval=${tf}&limit=48`);
         if (!res.ok) return;
         const raw = await res.json();
         setCandles(raw.map((r) => ({ open: +r[1], high: +r[2], low: +r[3], close: +r[4] })));
       } catch {}
     };
     fetchKlines();
-  }, [selectedPair.sym]);
+  }, [selectedPair.sym, tf]);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -127,15 +146,20 @@ export default function ClientTerminalPage() {
     const max = Math.max(...candles.map((x) => x.high));
     const span = max - min || 1;
     const yOf = (v) => 16 + (1 - (v - min) / span) * (h - 32);
-    ctx.beginPath();
+    const step = w / candles.length;
     candles.forEach((cd, i) => {
-      const x = (i / Math.max(1, candles.length - 1)) * w;
-      const y = yOf(cd.close);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      const x = i * step + step / 2;
+      const isUp = cd.close >= cd.open;
+      ctx.strokeStyle = isUp ? '#22c55e' : '#ef4444';
+      ctx.fillStyle = isUp ? '#22c55e' : '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(x, yOf(cd.high));
+      ctx.lineTo(x, yOf(cd.low));
+      ctx.stroke();
+      const top = Math.min(yOf(cd.open), yOf(cd.close));
+      const bh = Math.max(2, Math.abs(yOf(cd.close) - yOf(cd.open)));
+      ctx.fillRect(x - step * 0.28, top, step * 0.56, bh);
     });
-    ctx.strokeStyle = '#2dd4bf';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
   }, [candles, tab]);
 
   useEffect(() => {
@@ -162,7 +186,7 @@ export default function ClientTerminalPage() {
     if (!u) return setAuthMsg('Account not found. Please register.');
     if (u.pass !== aPass) return setAuthMsg('Incorrect password.');
     sessionStorage.setItem('weex_client_email', em);
-    setUid(em); setUser(u); syncProfile(em);
+    setUid(em); setUser(sanitizeUser(u)); syncProfile(em);
   }
 
   async function handleRegister(e) {
@@ -176,27 +200,43 @@ export default function ClientTerminalPage() {
     const uObj = {
       name: aName || em.split('@')[0], email: em, phone: aPhone || '—', pass: aPass,
       balance: 0, frozen: 0, totalDeposits: 0, totalWithdrawals: 0, withdrawableBalance: 0,
-      credit: 100, plan: 'Starter (60s · 30%)', defaultTradeResult: 'WIN',
-      isFrozen: false, tradingDisabled: false, withdrawRestricted: false, restrictionReason: '',
+      credit: 100, plan: 'Starter (60s · 30%)',
+      isFrozen: false, tradingDisabled: false, withdrawRestricted: false,
       joinedAt: now, updatedAt: now,
     };
     await cloudPut(`users/${emailKey(em)}`, uObj);
-    await cloudPut(`notifications/n-${now}`, { id: `n-${now}`, text: `New client registered: ${em}`, ts: now, time: new Date(now).toLocaleTimeString(), read: false });
+    await cloudPut(`notifications/n-${now}`, { id: `n-${now}`, type: 'register', text: `New client registered: ${em}`, ts: now, time: new Date(now).toLocaleTimeString(), read: false });
     sessionStorage.setItem('weex_client_email', em);
-    setUid(em); setUser(uObj);
+    setUid(em); setUser(sanitizeUser(uObj));
   }
 
   async function placeOrder(dir) {
-    if (!user || user.isFrozen || user.tradingDisabled) return alert(user?.restrictionReason || 'Trading is disabled.');
+    if (!user || user.isFrozen || user.tradingDisabled) return alert('Trading is currently disabled on your account.');
     const amt = +(parseFloat(tradeAmt) || 0).toFixed(2);
     if (amt <= 0 || amt > user.balance) return alert('Enter a valid amount within your balance.');
     const ts = Date.now();
-    const nextUser = { ...user, balance: +(user.balance - amt).toFixed(2), updatedAt: ts };
-    const ord = { id: `ord-${ts}`, uid, pair: selectedPair.label, dir, amount: amt, rate: tradeDur.rate, sec: tradeDur.sec, endAt: ts + tradeDur.sec * 1000, ts, updatedAt: ts, result: 'OPEN', pnl: 0, time: new Date(ts).toLocaleString() };
-    await cloudPut(`users/${emailKey(uid)}`, nextUser);
-    await cloudPut(`orders/${ord.id}`, ord);
-    await cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, text: `New ${dir} trade: ${uid} $${amt} on ${selectedPair.label}`, ts, time: new Date(ts).toLocaleTimeString(), read: false });
-    setUser(nextUser);
+    const rawUser = await cloudGet(`users/${emailKey(uid)}`);
+    if (!rawUser || rawUser.balance < amt) return alert('Insufficient balance.');
+    const nextRaw = { ...rawUser, balance: +(Number(rawUser.balance) - amt).toFixed(2), updatedAt: ts };
+    const ord = {
+      id: `ord-${ts}`, uid, pair: selectedPair.label, dir, amount: amt,
+      rate: tradeDur.rate, sec: tradeDur.sec, endAt: ts + tradeDur.sec * 1000,
+      ts, updatedAt: ts, result: 'OPEN', pnl: 0, time: new Date(ts).toLocaleString(),
+    };
+    await Promise.all([
+      cloudPut(`users/${emailKey(uid)}`, nextRaw),
+      cloudPut(`orders/${ord.id}`, ord),
+      cloudPut(`notifications/n-${ts}`, {
+        id: `n-${ts}`,
+        type: 'trade',
+        uid,
+        text: `New ${dir} trade: ${uid} · $${amt} on ${selectedPair.label} (${tradeDur.sec}s)`,
+        ts,
+        time: new Date(ts).toLocaleTimeString(),
+        read: false,
+      }),
+    ]);
+    setUser(sanitizeUser(nextRaw));
     setOrders((p) => [ord, ...p]);
   }
 
@@ -222,17 +262,23 @@ export default function ClientTerminalPage() {
     if (amt <= 0) return;
     const ts = Date.now();
     const dep = { id: `dep-${ts}`, uid, country: dCountry, method: dMethod, amount: amt, ref: '', proof: '', status: 'waiting_for_account', ts, updatedAt: ts, date: new Date(ts).toLocaleString() };
-    await cloudPut(`deposits/${dep.id}`, dep);
-    await cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, text: `Account Request: ${uid} wants ${dCountry} · ${dMethod} for $${amt}`, ts, time: new Date(ts).toLocaleTimeString(), read: false });
+    await Promise.all([
+      cloudPut(`deposits/${dep.id}`, dep),
+      cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, type: 'deposit', uid, text: `Deposit request: ${uid} wants ${dCountry} · ${dMethod} for $${amt}`, ts, time: new Date(ts).toLocaleTimeString(), read: false }),
+    ]);
     setDAmount('');
     setDeposits((p) => [dep, ...p]);
-    alert('Deposit request sent! Waiting for admin to assign payment account.');
+    alert('Deposit request sent! Waiting for account assignment.');
   }
 
   async function submitDepProof(dep) {
     if (!dRef.trim()) return alert('Enter TXID / Reference');
-    const updated = { ...dep, ref: dRef.trim(), proof: dProof, status: 'proof_submitted', updatedAt: Date.now() };
-    await cloudPut(`deposits/${dep.id}`, updated);
+    const ts = Date.now();
+    const updated = { ...dep, ref: dRef.trim(), proof: dProof, status: 'proof_submitted', updatedAt: ts };
+    await Promise.all([
+      cloudPut(`deposits/${dep.id}`, updated),
+      cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, type: 'deposit_proof', uid, text: `Payment proof uploaded by ${uid} ($${dep.amount})`, ts, time: new Date(ts).toLocaleTimeString(), read: false }),
+    ]);
     setDRef(''); setDProof('');
     syncProfile(uid);
     alert('Payment proof submitted!');
@@ -240,25 +286,33 @@ export default function ClientTerminalPage() {
 
   async function submitWithdraw(e) {
     e.preventDefault();
-    if (!user || user.isFrozen || user.withdrawRestricted) return alert(user?.restrictionReason || 'Withdrawals restricted.');
+    if (!user || user.isFrozen || user.withdrawRestricted) return alert('Withdrawals are currently restricted.');
     const amt = +(parseFloat(wAmount) || 0).toFixed(2);
     if (amt <= 0 || amt > user.balance) return alert('Invalid amount.');
     const ts = Date.now();
-    const nextUser = { ...user, balance: +(user.balance - amt).toFixed(2), updatedAt: ts };
+    const rawUser = await cloudGet(`users/${emailKey(uid)}`);
+    if (!rawUser || rawUser.balance < amt) return alert('Insufficient balance.');
+    const nextRaw = { ...rawUser, balance: +(Number(rawUser.balance) - amt).toFixed(2), updatedAt: ts };
     const wd = { id: `wd-${ts}`, uid, amount: amt, status: 'pending', reason: '—', ts, updatedAt: ts, date: new Date(ts).toLocaleString() };
-    await cloudPut(`users/${emailKey(uid)}`, nextUser);
-    await cloudPut(`withdrawals/${wd.id}`, wd);
-    await cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, text: `Withdrawal request: ${uid} $${amt}`, ts, time: new Date(ts).toLocaleTimeString(), read: false });
-    setUser(nextUser); setWAmount(''); setWithdrawals((p) => [wd, ...p]);
+    await Promise.all([
+      cloudPut(`users/${emailKey(uid)}`, nextRaw),
+      cloudPut(`withdrawals/${wd.id}`, wd),
+      cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, type: 'withdraw', uid, text: `Withdrawal request: ${uid} · $${amt}`, ts, time: new Date(ts).toLocaleTimeString(), read: false }),
+    ]);
+    setUser(sanitizeUser(nextRaw)); setWAmount(''); setWithdrawals((p) => [wd, ...p]);
     alert('Withdrawal request submitted!');
   }
 
   async function sendChat(e) {
     e.preventDefault();
     if (!chatInput.trim() && !chatPhoto) return;
-    const msg = { sender: 'user', text: chatInput.trim(), photo: chatPhoto, ts: new Date().toLocaleTimeString() };
+    const ts = Date.now();
+    const msg = { sender: 'user', text: chatInput.trim(), photo: chatPhoto, ts: new Date(ts).toLocaleTimeString() };
     const next = [...chatMsgs, msg];
-    await cloudPut(`chats/${emailKey(uid)}`, next);
+    await Promise.all([
+      cloudPut(`chats/${emailKey(uid)}`, next),
+      cloudPut(`notifications/n-${ts}`, { id: `n-${ts}`, type: 'chat', uid, text: `New chat message from ${uid}`, ts, time: new Date(ts).toLocaleTimeString(), read: false }),
+    ]);
     setChatMsgs(next); setChatInput(''); setChatPhoto('');
   }
 
@@ -276,7 +330,7 @@ export default function ClientTerminalPage() {
           <div className="auth-hero">
             <span style={{ color: 'var(--lime)', fontSize: 12, fontWeight: 700 }}>WEEX TERMINAL</span>
             <h1>Where new <span>wealth</span> is made</h1>
-            <p style={{ color: 'var(--muted)' }}>Live candlestick charts, 32+ crypto pairs, wallet approvals, and support chat.</p>
+            <p style={{ color: 'var(--muted)' }}>Live candlestick charts, 32+ crypto pairs, fast deposits, and support chat.</p>
           </div>
           <div className="auth-box">
             <div className="auth-tabs">
@@ -335,14 +389,14 @@ export default function ClientTerminalPage() {
       )}
 
       <div className="client-main">
-        {user.isFrozen && <div className="alert-red">🔒 Account Frozen: {user.restrictionReason || 'Blocked by admin.'}</div>}
+        {user.isFrozen && <div className="alert-red">🔒 Your account is temporarily frozen. Please contact support.</div>}
 
         {tab === 'home' && (
           <div>
             <h2 style={{ marginBottom: 14 }}>Welcome, {user.name}</h2>
             <div className="card home-bal-card">
               <div style={{ fontSize: 12, opacity: 0.85 }}>👛 Your Balance</div>
-              <div style={{ fontSize: 32, fontWeight: 800, marginTop: 6 }}>{(Number(user.balance || 0) + Number(user.frozen || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })} <span style={{ fontSize: 14 }}>USD</span></div>
+              <div style={{ fontSize: 32, fontWeight: 800, marginTop: 6 }}>{(user.balance + user.frozen).toLocaleString(undefined, { minimumFractionDigits: 2 })} <span style={{ fontSize: 14 }}>USD</span></div>
             </div>
             <div className="home-movers-grid">
               <div className="card">
@@ -400,9 +454,13 @@ export default function ClientTerminalPage() {
               </div>
             </div>
             <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
                 <div><h3>{selectedPair.label}</h3><div style={{ color: 'var(--lime)', fontWeight: 800, fontSize: 20 }}>${fmtPrice(selectedPair.price)}</div></div>
-                <div style={{ textAlign: 'right' }}><div style={{ fontSize: 11, color: 'var(--muted)' }}>AVAILABLE</div><strong>${Number(user.balance || 0).toFixed(2)} USD</strong></div>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {['1m', '5m', '15m', '1h', '1d'].map((intv) => (
+                    <button key={intv} type="button" className={`td-tf-btn ${tf === intv ? 'active' : ''}`} onClick={() => setTf(intv)}>{intv}</button>
+                  ))}
+                </div>
               </div>
               {activeOrder ? (
                 <div className="trade-timer-box">
@@ -490,10 +548,10 @@ export default function ClientTerminalPage() {
         {tab === 'wallet' && (
           <div>
             <div className="kpi-grid">
-              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Total Balance</div><h3>${(Number(user.balance || 0) + Number(user.frozen || 0)).toFixed(2)}</h3></div>
-              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Available</div><h3>${Number(user.balance || 0).toFixed(2)}</h3></div>
-              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Frozen</div><h3>${Number(user.frozen || 0).toFixed(2)}</h3></div>
-              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Credit Score</div><h3>{user.credit ?? 100}</h3></div>
+              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Total Balance</div><h3>${(user.balance + user.frozen).toFixed(2)}</h3></div>
+              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Available</div><h3>${user.balance.toFixed(2)}</h3></div>
+              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Frozen</div><h3>${user.frozen.toFixed(2)}</h3></div>
+              <div className="card"><div style={{ fontSize: 11, color: 'var(--muted)' }}>Credit Score</div><h3>{user.credit}</h3></div>
             </div>
             <div className="wallet-forms">
               <div className="card">
@@ -517,7 +575,7 @@ export default function ClientTerminalPage() {
                   <div style={{ textAlign: 'center', padding: 18 }}>
                     <div className="wait-spinner" style={{ margin: '0 auto 8px' }} />
                     <span className="pill pill-yellow">WAIT FOR ACCOUNT</span>
-                    <div style={{ fontSize: 13, marginTop: 6 }}>Waiting for admin to assign account for ${activeDep.amount} ({activeDep.method}).</div>
+                    <div style={{ fontSize: 13, marginTop: 6 }}>Waiting for payment account assignment for ${activeDep.amount} ({activeDep.method}).</div>
                   </div>
                 ) : activeDep.status === 'unpaid' ? (
                   <div>
@@ -533,12 +591,12 @@ export default function ClientTerminalPage() {
                     <button className="btn" style={{ width: '100%', marginTop: 12 }} onClick={() => submitDepProof(activeDep)}>Submit Payment Proof</button>
                   </div>
                 ) : (
-                  <div className="alert-green">Payment proof submitted! Waiting for admin verification.</div>
+                  <div className="alert-green">Payment proof submitted! Verification is in progress.</div>
                 )}
               </div>
               <div className="card">
                 <h3 style={{ marginBottom: 10 }}>Withdraw Request</h3>
-                {(user.isFrozen || user.withdrawRestricted) && <div className="alert-red">Withdrawals are restricted.</div>}
+                {(user.isFrozen || user.withdrawRestricted) && <div className="alert-red">Withdrawals are currently restricted.</div>}
                 <form onSubmit={submitWithdraw}>
                   <div className="field"><label>Withdraw Amount (USD)</label><input type="number" value={wAmount} onChange={(e) => setWAmount(e.target.value)} required /></div>
                   <button className="btn" type="submit" disabled={user.isFrozen || user.withdrawRestricted} style={{ width: '100%', marginTop: 12 }}>Submit Withdraw Request</button>
