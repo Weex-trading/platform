@@ -2,7 +2,7 @@ import './globals.css';
 
 export const metadata = {
   title: 'WeeX — Exchange & Trading Terminal',
-  description: 'Next.js Crypto Trading Terminal powered by Firebase Realtime Database',
+  description: 'Crypto trading and wallet terminal',
 };
 
 export default function RootLayout({ children }) {
