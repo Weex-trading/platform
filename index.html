@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230b0e11' stroke='%231e242e' stroke-width='2'/%3E%3Cpath d='M10 17h7.2l5.6 22.8L32 19.5l9.2 20.3L46.8 17H54L44.2 48h-6.6L32 34.4 26.4 48h-6.6L10 17z' fill='%23b8f228'/%3E%3C/svg%3E" />
   <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230b0e11' stroke='%231e242e' stroke-width='2'/%3E%3Cpath d='M10 17h7.2l5.6 22.8L32 19.5l9.2 20.3L46.8 17H54L44.2 48h-6.6L32 34.4 26.4 48h-6.6L10 17z' fill='%23b8f228'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230b0e11'/%3E%3Cpath d='M24 46h21l16 65 26-57 26 57 16-65h21l-27 89h-19L90 96l-18 39H53L24 46z' fill='%23b8f228'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22WeeX%20Exchange%22%2C%22short_name%22%3A%22WeeX%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b0e11%22%2C%22theme_color%22%3A%22%230b0e11%22%7D" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22WeeX%20Exchange%22%2C%22short_name%22%3A%22WeeX%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b0e11%22%2C%22theme_color%22%3A%22%230b0e11%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data:image/svg+xml,%253Csvg%2520xmlns%3D%27http://www.w3.org/2000/svg%27%2520viewBox%3D%270%200%2064%2064%27%253E%253Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%2760%27%20height%3D%2760%27%20rx%3D%2714%27%20fill%3D%27%25230b0e11%27/%253E%253Cpath%20d%3D%27M10%2017h7.2l5.6%2022.8L32%2019.5l9.2%2020.3L46.8%2017H54L44.2%2048h-6.6L32%2034.4%2026.4%2048h-6.6L10%2017z%27%20fill%3D%27%2523b8f228%27/%253E%253C/svg%3E%22%2C%22sizes%3D%22any%22%2C%22type%3D%22image/svg+xml%22%7D%5D%7D" />
   <style>
     :root {
       --bg: #0b0e11;
@@ -2100,7 +2100,7 @@
         const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('cloud read failed');
         const remote = await res.json();
-        window.__cloudFailCount = 0; if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; } hideErrorBar();
+        if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; } hideErrorBar();
         if (!remote) return;
 
         const db = loadDB();
@@ -2156,11 +2156,7 @@
         if (!document.getElementById('client-app').classList.contains('hidden')) { renderClientAll(); syncActiveTradeTimer(); }
         if (isAdminActive) renderAdminAll();
       } catch {
-        window.__cloudFailCount = (window.__cloudFailCount || 0) + 1;
-        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; }
-        if (window.__cloudFailCount >= 2) {
-          showErrorBar('Connection lost or server error. Click Refresh to retry.');
-        }
+        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; } showErrorBar('Connection lost or server error. Click Refresh to retry.');
       }
     }
 
@@ -3948,13 +3944,6 @@
     }
 
     function renderAdminAll() {
-      try {
-        _renderAdminAllInner();
-      } catch (err) {
-        console.error('renderAdminAll error:', err);
-      }
-    }
-    function _renderAdminAllInner() {
       const db = loadDB(); const allUsers = Object.values(db.users);
       document.getElementById('a-kpi-users').textContent = allUsers.length;
       document.getElementById('a-kpi-dep-pending').textContent = db.deposits.filter(d => ['pending', 'waiting_for_account', 'proof_submitted'].includes(d.status)).length;
@@ -4018,7 +4007,7 @@
       if (document.getElementById('a-dep-kpi-approved')) document.getElementById('a-dep-kpi-approved').textContent = '$' + depAppSum.toFixed(2);
       if (document.getElementById('a-dep-kpi-rejected')) document.getElementById('a-dep-kpi-rejected').textContent = depRejected.length;
       if (document.getElementById('a-dep-kpi-total')) document.getElementById('a-dep-kpi-total').textContent = db.deposits.length;
-      const _depBody = document.getElementById('a-dep-body'); if (_depBody) _depBody.innerHTML = db.deposits.map(d => {
+      document.getElementById('a-dep-body').innerHTML = db.deposits.map(d => {
         const snap = d.assignedAccountSnapshot;
         const asgTxt = snap ? `<div style="font-size:11px;"><strong>${snap.title || 'Assigned'}</strong><div style="color:var(--muted);">${snap.details || ''}</div></div>` : '—';
         const stCls = (d.status==='approved' || d.status==='verified') ? 'pill-green' : (d.status==='rejected' || d.status==='expired') ? 'pill-red' : 'pill-yellow';
@@ -4124,8 +4113,6 @@
         </div>`;
       }).join('');
       if (activeChatUid) renderAdminChatBox();
-    }
-
     }
 
     async function setCreditScore(email) {
@@ -4382,8 +4369,7 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
     setInterval(fetchPrices, 5000);
     setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
-    setInterval(() => { if (!document.hidden) releaseExpiredDeposits(); }, 30000);
-    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 60000);
+    setInterval(() => { syncAllCloud(); releaseExpiredDeposits(); }, 3000);
   </script>
 <script>
     // v5 Instant Client <-> Admin Sync & Trade Nav Guard
@@ -4422,21 +4408,17 @@
       }
 
       const origSync = window.syncAllCloud;
-      let lastSyncAt = 0;
       if (typeof origSync === 'function') {
         window.syncAllCloud = async function(...args) {
-          const now = Date.now();
-          if (now - lastSyncAt < 1200 && !syncInFlight) return;
           if (syncInFlight) { syncQueued = true; return; }
           syncInFlight = true;
-          lastSyncAt = now;
           try {
             return await origSync.apply(this, args);
           } finally {
             syncInFlight = false;
             if (syncQueued) {
               syncQueued = false;
-              setTimeout(() => window.syncAllCloud(), 1200);
+              setTimeout(() => window.syncAllCloud(), 60);
             }
           }
         };
@@ -4465,13 +4447,8 @@
           const url = `${cloudBase()}.json`;
           const es = new EventSource(url);
           sseSource = es;
-          let sseDebounce = null;
           const onRemoteEvent = () => {
-            if (document.hidden) return;
-            if (sseDebounce) clearTimeout(sseDebounce);
-            sseDebounce = setTimeout(() => {
-              if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
-            }, 1500);
+            if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
           };
           es.addEventListener('put', onRemoteEvent);
           es.addEventListener('patch', onRemoteEvent);
@@ -4501,8 +4478,11 @@
           window.normalizeNavActive('home');
         }
         startSSE();
-        // Aggressive 1.2s polling removed to stop Firebase 19GB+ bandwidth spike.
-        // Sync now relies on real-time SSE (debounced) + tab-focus + 60s safety fallback.
+        setInterval(() => {
+          if (!document.hidden && typeof window.syncAllCloud === 'function') {
+            window.syncAllCloud();
+          }
+        }, 1200);
       });
     })();
 </script>
