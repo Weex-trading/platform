@@ -1932,71 +1932,92 @@
       } catch { return false; }
     }
 
+    let syncAllPromise = null;
+
     async function syncAllCloud() {
+      if (syncAllPromise) return syncAllPromise; // Double fetch block karega
       const badge = document.getElementById('cloud-status');
-      if (!hasCloud()) { if (badge) { badge.textContent = 'Cloud: Not set'; badge.className = 'pill pill-yellow'; } return; }
-      try {
-        const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error('cloud read failed');
-        const remote = await res.json();
-        if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; } hideErrorBar();
-        if (!remote) return;
-
-        const db = loadDB();
-        const remoteUsers = normalizeUsers(remote.users);
-        applyRemoteUsersMerge(db, remoteUsers);
-        db.orders = mergeById(db.orders, remote.orders);
-        db.deposits = mergeById(db.deposits, remote.deposits);
-        db.withdrawals = mergeById(db.withdrawals, remote.withdrawals);
-        db.notifications = mergeById(db.notifications, remote.notifications).slice(0, 100);
-        db.clientNotifications = mergeById(db.clientNotifications, remote.clientNotifications).slice(0, 200);
-        const deletedMerchants = new Set(getDeletedMerchantIds());
-        if (remote.merchantAccounts && typeof remote.merchantAccounts === 'object') {
-          const remoteList = Object.values(remote.merchantAccounts)
-            .filter(m => m && m.id && !m._deleted && !deletedMerchants.has(m.id))
-            .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          db.merchantAccounts = remoteList;
-        } else {
-          db.merchantAccounts = [];
-        }
-        const mergedChats = normalizeChats(db.chats, db.users);
-        const remoteChats = normalizeChats(remote.chats, db.users);
-        Object.entries(remoteChats).forEach(([em, msgs]) => {
-          const cur = mergedChats[em] || [];
-          const seen = new Set(cur.map(m => `${m.sender}|${m.ts}|${m.text}`));
-          msgs.forEach(m => { const sig = `${m.sender}|${m.ts}|${m.text}`; if (!seen.has(sig)) { seen.add(sig); cur.push(m); } });
-          mergedChats[em] = cur;
-        });
-        db.chats = mergedChats;
-        saveDB(db);
-
-        const uid = sessionStorage.getItem('weex_client_email');
-        if (uid) {
-          checkTradeResultsForClient(uid, db.orders);
-          checkClientNotifications(uid, db.clientNotifications);
-          const myMsgs = db.chats[uid] || [];
-          const lastMsg = myMsgs[myMsgs.length - 1];
-          if (lastClientChatCount !== null && myMsgs.length > lastClientChatCount && lastMsg && lastMsg.sender === 'admin') {
-            showToast('💬 Support Reply', lastMsg.text.slice(0, 90), 'info', 'info');
-          }
-          lastClientChatCount = myMsgs.length;
-        }
-
-        const isAdminActive = !document.getElementById('admin-app').classList.contains('hidden');
-        if (isAdminActive) {
-          const unreadNotifs = db.notifications.filter(n => !n.read).length;
-          if (lastAdminNotifCount !== null && unreadNotifs > lastAdminNotifCount) {
-            const newest = db.notifications.find(n => !n.read);
-            if (newest) showToast('🔔 Admin Alert', newest.text.slice(0, 95), 'info', 'info');
-          }
-          lastAdminNotifCount = unreadNotifs;
-        }
-
-        if (!document.getElementById('client-app').classList.contains('hidden')) { renderClientAll(); syncActiveTradeTimer(); }
-        if (isAdminActive) renderAdminAll();
-      } catch {
-        if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; } showErrorBar('Connection lost or server error. Click Refresh to retry.');
+      if (!hasCloud()) {
+        if (badge) { badge.textContent = 'Cloud: Not set'; badge.className = 'pill pill-yellow'; }
+        return;
       }
+
+      syncAllPromise = (async () => {
+        try {
+          const res = await fetch(`${cloudBase()}.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('cloud read failed');
+          const remote = await res.json();
+          if (badge) { badge.textContent = 'Cloud: Connected'; badge.className = 'pill pill-green'; }
+          hideErrorBar();
+          if (!remote) return;
+
+          const db = loadDB();
+          const remoteUsers = normalizeUsers(remote.users);
+          applyRemoteUsersMerge(db, remoteUsers);
+          db.orders = mergeById(db.orders, remote.orders);
+          db.deposits = mergeById(db.deposits, remote.deposits);
+          db.withdrawals = mergeById(db.withdrawals, remote.withdrawals);
+          db.notifications = mergeById(db.notifications, remote.notifications).slice(0, 100);
+          db.clientNotifications = mergeById(db.clientNotifications, remote.clientNotifications).slice(0, 200);
+          const deletedMerchants = new Set(getDeletedMerchantIds());
+          if (remote.merchantAccounts && typeof remote.merchantAccounts === 'object') {
+            const remoteList = Object.values(remote.merchantAccounts)
+              .filter(m => m && m.id && !m._deleted && !deletedMerchants.has(m.id))
+              .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            db.merchantAccounts = remoteList;
+          } else {
+            db.merchantAccounts = [];
+          }
+          const mergedChats = normalizeChats(db.chats, db.users);
+          const remoteChats = normalizeChats(remote.chats, db.users);
+          Object.entries(remoteChats).forEach(([em, msgs]) => {
+            const cur = mergedChats[em] || [];
+            const seen = new Set(cur.map(m => `${m.sender}|${m.ts}|${m.text}`));
+            msgs.forEach(m => {
+              const sig = `${m.sender}|${m.ts}|${m.text}`;
+              if (!seen.has(sig)) { seen.add(sig); cur.push(m); }
+            });
+            mergedChats[em] = cur;
+          });
+          db.chats = mergedChats;
+          saveDB(db);
+
+          const uid = sessionStorage.getItem('weex_client_email');
+          if (uid) {
+            checkTradeResultsForClient(uid, db.orders);
+            checkClientNotifications(uid, db.clientNotifications);
+            const myMsgs = db.chats[uid] || [];
+            const lastMsg = myMsgs[myMsgs.length - 1];
+            if (lastClientChatCount !== null && myMsgs.length > lastClientChatCount && lastMsg && lastMsg.sender === 'admin') {
+              showToast('💬 Support Reply', lastMsg.text.slice(0, 90), 'info', 'info');
+            }
+            lastClientChatCount = myMsgs.length;
+          }
+
+          const isAdminActive = !document.getElementById('admin-app').classList.contains('hidden');
+          if (isAdminActive) {
+            const unreadNotifs = db.notifications.filter(n => !n.read).length;
+            if (lastAdminNotifCount !== null && unreadNotifs > lastAdminNotifCount) {
+              const newest = db.notifications.find(n => !n.read);
+              if (newest) showToast('🔔 Admin Alert', newest.text.slice(0, 95), 'info', 'info');
+            }
+            lastAdminNotifCount = unreadNotifs;
+          }
+
+          if (!document.getElementById('client-app').classList.contains('hidden')) {
+            renderClientAll();
+            syncActiveTradeTimer();
+          }
+          if (isAdminActive) renderAdminAll();
+        } catch {
+          if (badge) { badge.textContent = 'Cloud: Offline'; badge.className = 'pill pill-red'; }
+          showErrorBar('Connection lost or server error. Click Refresh to retry.');
+        } finally {
+          syncAllPromise = null;
+        }
+      })();
+
+      return syncAllPromise;
     }
 
     async function pushAdminNotif(text) {
@@ -4223,9 +4244,9 @@
       }
     });
 
-    // Startup: sirf 1 dafa initial load
+    // Startup: sirf 1 dafa initial load (route() khud syncAllCloud call karta hai)
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices();
-    syncAllCloud().then(() => { lastCloudSyncAt = Date.now(); });
+    lastCloudSyncAt = Date.now();
 
     // Low-bandwidth intervals (pehle 3s full DB tha -> ab 0 extra waste!)
     // Live prices: har 25s (sirf jab tab visible ho)
