@@ -1,11 +1,9 @@
-# WeeX Exchange & Trading Terminal (Clean v3 — Next.js + Firebase)
+# WeeX Exchange & Trading Terminal (Exact v10 — Next.js)
 
-## Vercel Environment Variables
-- `NEXT_PUBLIC_FIREBASE_DB_URL` = `https://trading-2eb4d-default-rtdb.firebaseio.com/weex`
-- `ADMIN_EMAIL` = Your admin email
-- `ADMIN_PASSWORD` = Your admin password
+## 100% Exact UI & Features from `weex-fixed-v10 (1).html`
+- `/` — Exact Client Trading Terminal (Home, Market, Trade, Plan, Orders, Wallet, Chat) — **zero admin HTML, zero admin passwords**
+- `/admin` — Exact Admin Panel (Dashboard, Live Orders, Deposits, Merchant Accounts, Withdrawals, Users + Full Detail View, Support Chat) — **server-verified login via `/api/admin-login`**
 
-## Routes
-- `/` — Clean Client Trading Terminal (zero admin code, zero internal fields exposed, low-bandwidth per-user sync)
-- `/admin` — Server-verified Admin Login & Full Dashboard (Live Orders, Deposits, Merchant Accounts, Withdrawals, Users Detail View, Notifications with auto-polling, Support Chat)
-- `/api/admin-login` — Server-side credential verification API
+## Required Vercel Environment Variables
+- `ADMIN_EMAIL` — your admin email
+- `ADMIN_PASSWORD` — your admin password

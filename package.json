@@ -1,6 +1,6 @@
 {
-  "name": "weex-trading-terminal",
-  "version": "3.0.0",
+  "name": "weex-trading-terminal-exact",
+  "version": "10.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -8,7 +8,7 @@ export async function POST(req) {
 
     if (!envEmail || !envPass) {
       return NextResponse.json(
-        { ok: false, error: 'Server admin credentials are not configured in Vercel Environment Variables.' },
+        { ok: false, error: 'ADMIN_EMAIL / ADMIN_PASSWORD not configured in Vercel Environment Variables.' },
         { status: 500 }
       );
     }
@@ -25,9 +25,6 @@ export async function POST(req) {
       { status: 401 }
     );
   } catch {
-    return NextResponse.json(
-      { ok: false, error: 'Bad request.' },
-      { status: 400 }
-    );
+    return NextResponse.json({ ok: false, error: 'Bad request.' }, { status: 400 });
   }
 }
