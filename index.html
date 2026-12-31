@@ -4366,11 +4366,11 @@
       }
     });
 
-    initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
-    setInterval(fetchPrices, 5000);
-    setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
+    initCursorImpact(); updateSoundButtons(); route(); fetchPrices();
+    setInterval(() => { if (!document.hidden) fetchPrices(); }, 20000);
+    setInterval(() => { if (!document.hidden && !document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 120000);
     setInterval(() => { if (!document.hidden) releaseExpiredDeposits(); }, 30000);
-    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 60000);
+    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 180000);
   </script>
 <script>
     // v5 Instant Client <-> Admin Sync & Trade Nav Guard
@@ -4412,8 +4412,9 @@
       let lastSyncAt = 0;
       if (typeof origSync === 'function') {
         window.syncAllCloud = async function(...args) {
+          if (document.hidden) return;
           const now = Date.now();
-          if (now - lastSyncAt < 1200 && !syncInFlight) return;
+          if (now - lastSyncAt < 20000 && !syncInFlight) return;
           if (syncInFlight) { syncQueued = true; return; }
           syncInFlight = true;
           lastSyncAt = now;
@@ -4445,27 +4446,8 @@
       }
 
       function startSSE() {
-        try {
-          if (typeof hasCloud === 'function' && !hasCloud()) return;
-          if (typeof cloudBase !== 'function' || typeof EventSource === 'undefined') return;
-          if (sseSource) { try { sseSource.close(); } catch (_) {} }
-          const url = `${cloudBase()}.json`;
-          const es = new EventSource(url);
-          sseSource = es;
-          let sseDebounce = null;
-          const onRemoteEvent = () => {
-            if (document.hidden) return;
-            if (sseDebounce) clearTimeout(sseDebounce);
-            sseDebounce = setTimeout(() => {
-              if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
-            }, 1500);
-          };
-          es.addEventListener('put', onRemoteEvent);
-          es.addEventListener('patch', onRemoteEvent);
-          es.onerror = () => {
-            // Fallback handled by fast adaptive polling
-          };
-        } catch (_) {}
+        // Disabled SSE stream on /weex.json to prevent massive Firebase Realtime DB bandwidth spikes.
+        return;
       }
 
       document.addEventListener('visibilitychange', () => {
