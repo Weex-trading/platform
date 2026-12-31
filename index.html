@@ -4273,6 +4273,27 @@
       } catch {}
     }
 
+    // Fast Admin-Only Orders Sync (har 5s sirf /orders.json check karega, poora DB nahi!)
+    async function syncAdminOrdersOnly() {
+      if (smartSyncBusy || document.hidden || !hasCloud()) return;
+      const isAdmin = !document.getElementById('admin-app').classList.contains('hidden');
+      if (!isAdmin) return;
+      try {
+        const remoteOrders = await cloudGetPath('orders');
+        if (!remoteOrders || typeof remoteOrders !== 'object') return;
+        const db = loadDB();
+        const prevOpenCount = (db.orders || []).filter(o => o.result === 'OPEN').length;
+        db.orders = mergeById(db.orders, remoteOrders);
+        const newOpenCount = (db.orders || []).filter(o => o.result === 'OPEN').length;
+        saveDB(db);
+        if (newOpenCount > prevOpenCount) {
+          showToast('New Trade Order', 'Client placed a new trade order!', 'info', 'trade');
+        }
+        renderAdminAll();
+      } catch {}
+    }
+    setInterval(syncAdminOrdersOnly, 5000);
+
     // Background sync: Admin ke liye har 90s full DB, Client ke liye sirf apna profile (0 extra waste!)
     setInterval(() => {
       if (document.hidden) return;
