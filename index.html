@@ -4369,7 +4369,8 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices(); syncAllCloud();
     setInterval(fetchPrices, 5000);
     setInterval(() => { if (!document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 30000);
-    setInterval(() => { syncAllCloud(); releaseExpiredDeposits(); }, 3000);
+    setInterval(() => { if (!document.hidden) releaseExpiredDeposits(); }, 30000);
+    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 60000);
   </script>
 <script>
     // v5 Instant Client <-> Admin Sync & Trade Nav Guard
@@ -4408,17 +4409,21 @@
       }
 
       const origSync = window.syncAllCloud;
+      let lastSyncAt = 0;
       if (typeof origSync === 'function') {
         window.syncAllCloud = async function(...args) {
+          const now = Date.now();
+          if (now - lastSyncAt < 1200 && !syncInFlight) return;
           if (syncInFlight) { syncQueued = true; return; }
           syncInFlight = true;
+          lastSyncAt = now;
           try {
             return await origSync.apply(this, args);
           } finally {
             syncInFlight = false;
             if (syncQueued) {
               syncQueued = false;
-              setTimeout(() => window.syncAllCloud(), 60);
+              setTimeout(() => window.syncAllCloud(), 1200);
             }
           }
         };
@@ -4447,8 +4452,13 @@
           const url = `${cloudBase()}.json`;
           const es = new EventSource(url);
           sseSource = es;
+          let sseDebounce = null;
           const onRemoteEvent = () => {
-            if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
+            if (document.hidden) return;
+            if (sseDebounce) clearTimeout(sseDebounce);
+            sseDebounce = setTimeout(() => {
+              if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
+            }, 1500);
           };
           es.addEventListener('put', onRemoteEvent);
           es.addEventListener('patch', onRemoteEvent);
@@ -4478,11 +4488,8 @@
           window.normalizeNavActive('home');
         }
         startSSE();
-        setInterval(() => {
-          if (!document.hidden && typeof window.syncAllCloud === 'function') {
-            window.syncAllCloud();
-          }
-        }, 1200);
+        // Aggressive 1.2s polling removed to stop Firebase 19GB+ bandwidth spike.
+        // Sync now relies on real-time SSE (debounced) + tab-focus + 60s safety fallback.
       });
     })();
 </script>
