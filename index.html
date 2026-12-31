@@ -1074,79 +1074,9 @@
         </div>
         <div class="wallet-forms">
           <div class="card" id="deposit-flow-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <h3>Add Payment / Deposit</h3>
-              <span id="dep-flow-pill" class="pill pill-neutral hidden">NEW</span>
-            </div>
-
-            <!-- STATE 1: Select Country -> Method -> Amount -->
-            <form id="dep-step-1" onsubmit="event.preventDefault(); submitDepositRequest();">
-              <div class="field" style="margin-top:0;">
-                <label for="d-country">Country</label>
-                <select id="d-country" onchange="onDepositCountryChange()">
-                  <option value="GLOBAL" selected>Global / Crypto</option>
-                  <option value="US">United States</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="AU">Australia</option>
-                  <option value="AE">United Arab Emirates (UAE)</option>
-                  <option value="SA">Saudi Arabia</option>
-                  <option value="PK">Pakistan</option>
-                  <option value="IN">India</option>
-                  <option value="BD">Bangladesh</option>
-                  <option value="MY">Malaysia</option>
-                  <option value="ID">Indonesia</option>
-                  <option value="PH">Philippines</option>
-                  <option value="NG">Nigeria</option>
-                  <option value="ZA">South Africa</option>
-                  <option value="TR">Turkey</option>
-                  <option value="EU">Europe (SEPA)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="d-method">Payment Method</label>
-                <select id="d-method"></select>
-              </div>
-              <div class="field">
-                <label for="d-amount">Deposit Amount (USD)</label>
-                <input id="d-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required />
-              </div>
-              <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Deposit Request</button>
-            </form>
-
-            <!-- STATE 2: Waiting for Account (Same jagah par notification) -->
-            <div id="dep-step-waiting" class="hidden" style="text-align:center; padding:22px 10px; background:var(--bg); border:1px solid var(--border); border-radius:12px;">
-              <div class="wait-spinner" style="margin:0 auto 10px;"></div>
-              <span class="pill pill-yellow">WAIT FOR ACCOUNT</span>
-              <div style="font-size:14px; font-weight:700; margin-top:8px;">Waiting for account... Admin has been notified.</div>
-              <div id="dep-wait-meta" style="font-size:12px; color:var(--muted); margin-top:4px;"></div>
-              <button type="button" class="btn-ghost" style="margin-top:12px; font-size:12px;" onclick="cancelActiveDepositRequest()">Cancel Request</button>
-            </div>
-
-            <!-- STATE 3: Admin ne account dal kar Approve kar diya -> Assigned Account Show -->
-            <div id="dep-step-assigned" class="hidden">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <span id="dep-active-status" class="pill pill-green">ACCOUNT ASSIGNED</span>
-              </div>
-              <div id="dep-assigned-account-box" class="merchant-box"></div>
-              <form id="dep-proof-form" onsubmit="event.preventDefault(); submitDepositProof();" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
-                <div class="field" style="margin-top:0;">
-                  <label for="d-ref">Payment Reference / TXID</label>
-                  <input id="d-ref" type="text" placeholder="Enter transaction ID or sender name" required />
-                </div>
-                <div class="field">
-                  <label for="d-proof">Upload Payment Screenshot</label>
-                  <input id="d-proof" type="file" accept="image/*" onchange="handleProofFileChange(this)" required />
-                  <div id="d-proof-preview" style="margin-top:8px;"></div>
-                </div>
-                <button class="btn" type="submit" style="width:100%; margin-top:12px;">Submit Payment Proof</button>
-              </form>
-              <div id="dep-proof-submitted-box" class="hidden" style="margin-top:12px; padding:12px; background:var(--bg); border:1px solid var(--border); border-radius:10px; text-align:center;">
-                <span class="pill pill-yellow">PROOF SUBMITTED</span>
-                <div style="font-size:13px; margin-top:6px;">Payment screenshot sent! Waiting for admin to mark as paid.</div>
-              </div>
-              <button type="button" class="btn-ghost" style="width:100%; margin-top:12px; font-size:12px;" onclick="startNewDepositFlow()">Start New Deposit Request</button>
-            </div>
+            <h3 style="margin-bottom:8px;">Deposit via Support Chat</h3>
+            <p style="color:var(--muted); font-size:13px; line-height:1.5;">Direct deposit form and merchant accounts are disabled to save bandwidth. Open Support Chat to request deposit details and upload your screenshot.</p>
+            <button type="button" class="btn" style="width:100%; margin-top:12px;" onclick="jumpClientTab('chat')">Open Chat for Deposit</button>
           </div>
           <div class="card">
             <h3 style="margin-bottom:10px;">Withdraw Request</h3>
@@ -1337,77 +1267,11 @@
           </div>
         </div>
         <div id="atab-deposits" class="hidden">
-          <h2 style="margin-bottom:14px;">Deposit / Payment Requests</h2>
-          <div class="kpi-grid">
-            <div class="card">
-              <div class="kpi-card-label">◷ Pending Deposits</div>
-              <div id="a-dep-kpi-pending" class="kpi-card-val" style="color:var(--yellow);">0</div>
-            </div>
-            <div class="card">
-              <div class="kpi-card-label">✓ Approved Total</div>
-              <div id="a-dep-kpi-approved" class="kpi-card-val" style="color:var(--green);">$0.00</div>
-            </div>
-            <div class="card">
-              <div class="kpi-card-label">✕ Rejected</div>
-              <div id="a-dep-kpi-rejected" class="kpi-card-val" style="color:var(--red);">0</div>
-            </div>
-            <div class="card">
-              <div class="kpi-card-label">◈ Total Requests</div>
-              <div id="a-dep-kpi-total" class="kpi-card-val">0</div>
-            </div>
-          </div>
-          <div class="card" style="margin-bottom:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-              <div>
-                <h3>Merchant Payment Accounts</h3>
-                <div style="font-size:12px; color:var(--muted);">Add or remove USDT (TRC20), UPI / Bank Transfer, or Card accounts visible to clients.</div>
-              </div>
-            </div>
-            <form onsubmit="event.preventDefault(); addMerchantAccount();" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end;">
-              <div class="field" style="margin-top:0;">
-                <label for="m-acc-country">Country</label>
-                <select id="m-acc-country" onchange="onAdminMerchantCountryChange()">
-                  <option value="GLOBAL" selected>Global / Crypto</option>
-                  <option value="US">United States</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="AU">Australia</option>
-                  <option value="AE">United Arab Emirates (UAE)</option>
-                  <option value="SA">Saudi Arabia</option>
-                  <option value="PK">Pakistan</option>
-                  <option value="IN">India</option>
-                  <option value="BD">Bangladesh</option>
-                  <option value="MY">Malaysia</option>
-                  <option value="ID">Indonesia</option>
-                  <option value="PH">Philippines</option>
-                  <option value="NG">Nigeria</option>
-                  <option value="ZA">South Africa</option>
-                  <option value="TR">Turkey</option>
-                  <option value="EU">Europe (SEPA)</option>
-                </select>
-              </div>
-              <div class="field" style="margin-top:0;">
-                <label for="m-acc-method">Method</label>
-                <select id="m-acc-method"></select>
-              </div>
-              <div class="field" style="margin-top:0;">
-                <label for="m-acc-title">Label / Bank Name</label>
-                <input id="m-acc-title" type="text" placeholder="e.g. EasyPaisa Main / TRC20" />
-              </div>
-              <div class="field" style="margin-top:0;">
-                <label for="m-acc-holder">Account Holder</label>
-                <input id="m-acc-holder" type="text" placeholder="e.g. WeeX Payments" />
-              </div>
-              <div class="field" style="margin-top:0;">
-                <label for="m-acc-details">Number / Wallet / IBAN</label>
-                <input id="m-acc-details" type="text" placeholder="e.g. 0300-1234567 or Txxx..." />
-              </div>
-              <button class="btn" type="submit">+ Add Merchant</button>
-            </form>
-            <div id="a-merchant-list" style="margin-top:12px;"></div>
-          </div>
-          <div class="card table-wrap">
-            <table><thead><tr><th>Customer</th><th>Country / Method</th><th>Amount</th><th>Assigned Acc</th><th>Reference</th><th>Screenshot</th><th>Status</th><th>Time</th><th>Action</th></tr></thead><tbody id="a-dep-body"></tbody></table>
+          <h2 style="margin-bottom:14px;">Deposits</h2>
+          <div class="card">
+            <h3>Deposits Moved to Support Chat</h3>
+            <p style="color:var(--muted); font-size:13px; margin-top:6px;">Deposit forms, merchant accounts, and proof tables were removed to cut Firebase data usage. Check the Chat tab for screenshots, then use Users → $ SET / + AMT to credit balances.</p>
+            <button type="button" class="btn" style="margin-top:12px;" onclick="switchAdminTab('chat', document.querySelector('.side-btn[onclick*=chat]'))">Go to Chat</button>
           </div>
         </div>
         <div id="atab-withdrawals" class="hidden">
@@ -2762,6 +2626,7 @@
     function applyPlan(rate, sec) { setDur(rate, sec); jumpClientTab('trade'); }
 
     function switchClientTab(tab, btn) {
+      if (tab === 'chat' || tab === 'orders') { setTimeout(() => { if (typeof window.syncAllCloud === 'function') window.syncAllCloud(); }, 50); }
       if (!CLIENT_TABS.includes(tab)) tab = 'home';
       sessionStorage.setItem(CLIENT_TAB_KEY, tab);
       localStorage.setItem(CLIENT_TAB_KEY, tab);
@@ -2802,14 +2667,14 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 800;
+          const maxW = 640;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingDepositProof = canvas.toDataURL('image/jpeg', 0.72);
+          pendingDepositProof = canvas.toDataURL('image/jpeg', 0.62);
           if (prev) prev.innerHTML = `<img src="${pendingDepositProof}" class="proof-thumb" style="width:120px; height:auto;" onclick="viewProofModal('${file.name.replace(/'/g, '')}')" />`;
         };
         img.src = reader.result;
@@ -3018,352 +2883,16 @@
       return list.find(d => ['waiting_for_account', 'unpaid', 'proof_submitted'].includes(d.status)) || null;
     }
 
-    function renderClientMerchantAccounts() {
-      onDepositCountryChange();
-      if (typeof onWithdrawCountryChange === 'function') onWithdrawCountryChange();
-      const uid = sessionStorage.getItem('weex_client_email');
-      if (!uid) return;
-      const db = loadDB();
-      const active = getActiveUserDeposit(uid, db);
-      const s1 = document.getElementById('dep-step-1');
-      const sWait = document.getElementById('dep-step-waiting');
-      const sAsg = document.getElementById('dep-step-assigned');
-      const pill = document.getElementById('dep-flow-pill');
-      if (!s1 || !sWait || !sAsg) return;
-
-      s1.classList.add('hidden');
-      sWait.classList.add('hidden');
-      sAsg.classList.add('hidden');
-      if (pill) pill.classList.add('hidden');
-      clearInterval(depExpiryInterval);
-
-      if (!active) {
-        s1.classList.remove('hidden');
-        return;
-      }
-
-      activeDepositId = active.id;
-      if (active.status === 'waiting_for_account') {
-        sWait.classList.remove('hidden');
-        const meta = document.getElementById('dep-wait-meta');
-        if (meta) meta.textContent = `${active.country || ''} · ${active.method} · $${Number(active.amount || 0).toFixed(2)} USD`;
-        if (pill) { pill.textContent = 'WAITING'; pill.className = 'pill pill-yellow'; pill.classList.remove('hidden'); }
-      } else if (active.status === 'unpaid' || active.status === 'proof_submitted') {
-        sAsg.classList.remove('hidden');
-        const proofForm = document.getElementById('dep-proof-form');
-        const proofDone = document.getElementById('dep-proof-submitted-box');
-        if (proofForm) proofForm.classList.toggle('hidden', active.status !== 'unpaid');
-        if (proofDone) proofDone.classList.toggle('hidden', active.status !== 'proof_submitted');
-        if (pill) {
-          pill.textContent = active.status === 'proof_submitted' ? 'PROOF SENT' : (active.status === 'unpaid' ? 'ASSIGNED' : 'PAID');
-          pill.className = 'pill ' + (active.status === 'proof_submitted' ? 'pill-yellow' : 'pill-green');
-          pill.classList.remove('hidden');
-        }
-        const snap = active.assignedAccountSnapshot || {};
-        const copyVal = snap.details || snap.holder || snap.title || '';
-        const box = document.getElementById('dep-assigned-account-box');
-        if (box) {
-          box.innerHTML = `<div style="font-size:11px; color:var(--lime); font-weight:700; margin-bottom:6px;">Assigned Account (${active.method}) — $${Number(active.amount || 0).toFixed(2)}</div>
-            <div class="merchant-item">
-              <div>
-                ${snap.title ? `<strong>${snap.title}</strong>` : ''}
-                ${snap.holder ? `<div style="font-size:11px; color:var(--text);">Holder: ${snap.holder}</div>` : ''}
-                ${snap.details ? `<div class="merchant-detail">${snap.details}</div>` : ''}
-              </div>
-              ${copyVal ? `<button type="button" class="btn-mini" onclick="copyTextToast(${JSON.stringify(copyVal)})">Copy</button>` : ''}
-            </div>`;
-        }
-      }
-    }
-
-    function startNewDepositFlow() {
-      activeDepositId = null;
-      forceNewDepositForm = true;
-      renderClientMerchantAccounts();
-    }
-
-    async function cancelActiveDepositRequest() {
-      if (!activeDepositId) return;
-      const db = loadDB();
-      const dep = db.deposits.find(x => x.id === activeDepositId);
-      if (dep && dep.status === 'waiting_for_account') {
-        dep.status = 'expired';
-        dep.updatedAt = Date.now();
-        saveDB(db);
-        await cloudPut(`deposits/${dep.id}`, dep);
-      }
-      activeDepositId = null;
-      renderClientAll();
-    }
-
-    async function addMerchantAccount() {
-      const country = document.getElementById('m-acc-country')?.value || 'PK';
-      const method = document.getElementById('m-acc-method').value;
-      const title = document.getElementById('m-acc-title').value.trim();
-      const holder = document.getElementById('m-acc-holder').value.trim();
-      const details = document.getElementById('m-acc-details').value.trim();
-      if (!title && !holder && !details) return alert('Enter at least one detail.');
-      const ts = Date.now();
-      const item = { id: 'm-' + ts, country, method, title, holder, details, status: 'available', assignedToRequestId: null, lockedUntil: 0, ts, updatedAt: ts };
-      const db = loadDB();
-      unmarkMerchantDeleted(item.id);
-      db.merchantAccounts = [item, ...(db.merchantAccounts || []).filter(m => m && m.id !== item.id && !m._deleted)];
-      saveDB(db);
-      await cloudPut(`merchantAccounts/${item.id}`, item);
-      document.getElementById('m-acc-title').value = '';
-      document.getElementById('m-acc-holder').value = '';
-      document.getElementById('m-acc-details').value = '';
-      showToast('Merchant Added', `${country} · ${method} account saved.`, 'win', 'win');
-      renderAdminMerchantAccounts();
-      renderClientMerchantAccounts();
-    }
-
-    async function removeMerchantAccount(id) {
-      if (!confirm('Remove this merchant account?')) return;
-      markMerchantDeleted(id);
-      const db = loadDB();
-      db.merchantAccounts = (db.merchantAccounts || []).filter(m => m.id !== id);
-      saveDB(db);
-      if (hasCloud()) {
-        await cloudDelete(`merchantAccounts/${id}`);
-        await cloudPut(`merchantTombstones/${id}`, { id, deletedAt: Date.now() });
-      }
-      showToast('Merchant Removed', 'Account deleted for admin & user.', 'info', 'info');
-      renderAdminMerchantAccounts();
-      renderClientMerchantAccounts();
-      await syncAllCloud();
-    }
-
-    function renderAdminMerchantAccounts() {
-      onAdminMerchantCountryChange();
-      const wrap = document.getElementById('a-merchant-list');
-      if (!wrap) return;
-      const deletedMerchants = new Set(getDeletedMerchantIds());
-      const list = (loadDB().merchantAccounts || []).filter(m => m && !m._deleted && !deletedMerchants.has(m.id));
-      if (!list.length) {
-        wrap.innerHTML = '<div style="font-size:12px; color:var(--muted);">No merchant accounts added yet.</div>';
-        return;
-      }
-      wrap.innerHTML = list.map(m => {
-        const isLocked = m.status === 'locked' && m.assignedToRequestId;
-        return `
-        <div class="merchant-item">
-          <div>
-            <span class="pill pill-neutral" style="margin-right:4px;">${m.country || 'GLOBAL'}</span>
-            <span class="pill pill-neutral" style="margin-right:6px;">${m.method}</span>
-            <span class="pill ${isLocked ? 'pill-yellow' : 'pill-green'}" style="margin-right:6px;">${isLocked ? 'LOCKED' : 'AVAILABLE'}</span>
-            ${m.title ? `<strong>${m.title}</strong>` : ''}
-            ${m.holder ? `<span style="font-size:12px; color:var(--muted); margin-left:6px;">(${m.holder})</span>` : ''}
-            ${m.details ? `<div class="merchant-detail">${m.details}</div>` : ''}
-          </div>
-          <button type="button" class="btn-red" onclick="removeMerchantAccount('${m.id}')">Remove</button>
-        </div>`;
-      }).join('');
-    }
-
-    async function submitDepositRequest() {
-      showLoader('Submitting request...');
-      try {
-      const uid = sessionStorage.getItem('weex_client_email');
-      await syncAllCloud();
-      const db = loadDB(); const u = db.users[uid]; if (!u) return alert('User not found.');
-      const country = document.getElementById('d-country').value;
-      const methodSel = document.getElementById('d-method');
-      const methodId = methodSel.value;
-      const methodLabel = methodSel.options[methodSel.selectedIndex]?.text || methodId;
-      const amt = +(parseFloat(document.getElementById('d-amount').value) || 0).toFixed(2);
-      if (amt <= 0) return alert('Enter a valid amount.');
-      const ts = Date.now();
-      const dep = {
-        id: 'dep-' + ts,
-        uid,
-        country,
-        methodId,
-        method: methodLabel,
-        amount: amt,
-        ref: '',
-        proof: '',
-        proofName: '',
-        status: 'waiting_for_account',
-        assignedAccountId: null,
-        assignedAccountSnapshot: null,
-        assignedAt: 0,
-        expiresAt: 0,
-        ts,
-        updatedAt: ts,
-        date: new Date(ts).toLocaleString()
-      };
-      forceNewDepositForm = false;
-      activeDepositId = dep.id;
-      db.deposits.unshift(dep);
-      saveDB(db);
-      await cloudPut(`deposits/${dep.id}`, dep);
-      await pushAdminNotif(`🔔 Account Request: ${uid} wants ${country} · ${methodLabel} for $${amt.toFixed(2)}.`);
-      document.getElementById('d-amount').value = '';
-      renderClientAll(); renderAdminAll();
-      showToast('Request Sent', 'Waiting for admin to assign a payment account...', 'info', 'trade');
-      } catch (e) { showErrorBar('Could not submit request. Please refresh and try again.'); } finally { hideLoader(); }
-    }
-
-    async function submitDepositProof() {
-      showLoader('Uploading proof...');
-      try {
-      const uid = sessionStorage.getItem('weex_client_email');
-      if (!activeDepositId) return alert('No active deposit request found.');
-      const ref = document.getElementById('d-ref').value.trim();
-      if (!ref) return alert('Enter TXID or reference note.');
-      await syncAllCloud();
-      const db = loadDB();
-      const dep = db.deposits.find(x => x.id === activeDepositId && x.uid === uid);
-      if (!dep || !canTransitionDeposit(dep.status, 'proof_submitted')) {
-        return alert('This deposit request is expired or already submitted.');
-      }
-      dep.ref = ref;
-      dep.proof = pendingDepositProof || '';
-      dep.proofName = pendingDepositProofName || '';
-      dep.status = 'proof_submitted';
-      dep.updatedAt = Date.now();
-      saveDB(db);
-      await cloudPut(`deposits/${dep.id}`, dep);
-      await pushAdminNotif(`📄 Proof Submitted: ${uid} submitted proof for $${Number(dep.amount).toFixed(2)} (${dep.method}, Ref: ${ref}).`);
-      document.getElementById('d-ref').value = '';
-      const proofInp = document.getElementById('d-proof'); if (proofInp) proofInp.value = '';
-      const proofPrev = document.getElementById('d-proof-preview'); if (proofPrev) proofPrev.innerHTML = '';
-      pendingDepositProof = ''; pendingDepositProofName = '';
-      renderClientAll(); renderAdminAll();
-      showToast('Proof Submitted', 'Waiting for admin verification.', 'win', 'win');
-      } catch (e) { showErrorBar('Proof upload failed. Please refresh and retry.'); } finally { hideLoader(); }
-    }
-
-    function openAssignAccountModal(depositId) {
-      const db = loadDB();
-      const dep = db.deposits.find(x => x.id === depositId);
-      if (!dep) return;
-      const poolMatches = (db.merchantAccounts || []).filter(m => m && !m._deleted && (!dep.country || m.country === dep.country || m.country === 'GLOBAL'));
-      const poolHtml = poolMatches.length
-        ? `<div class="field"><label>Quick Fill from Country Accounts (${dep.country || 'GLOBAL'})</label><select id="m-direct-pool" onchange="const sel=this.options[this.selectedIndex]; if(sel.value){ document.getElementById('m-direct-title').value=sel.dataset.title||''; document.getElementById('m-direct-holder').value=sel.dataset.holder||''; document.getElementById('m-direct-details').value=sel.dataset.details||''; }"><option value="">-- Select Saved Account (Optional) --</option>${poolMatches.map(m => `<option value="${m.id}" data-title="${(m.title||'').replace(/"/g,'&quot;')}" data-holder="${(m.holder||'').replace(/"/g,'&quot;')}" data-details="${(m.details||'').replace(/"/g,'&quot;')}">${m.country} · ${m.method} — ${m.title || m.details}</option>`).join('')}</select></div>`
-        : '';
-      openAdminModal(`Assign Account & Approve — ${dep.uid}`, `
-        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-          Client Request: <strong>${dep.country || ''} · ${dep.method} · $${Number(dep.amount).toFixed(2)}</strong>
-        </div>
-        ${poolHtml}
-        <div class="field">
-          <label>Account Title / Bank Name</label>
-          <input id="m-direct-title" type="text" placeholder="e.g. EasyPaisa / Meezan Bank / USDT TRC20" />
-        </div>
-        <div class="field">
-          <label>Account Holder Name</label>
-          <input id="m-direct-holder" type="text" placeholder="e.g. Ali Raza" />
-        </div>
-        <div class="field">
-          <label>Account Number / IBAN / Wallet Address</label>
-          <input id="m-direct-details" type="text" placeholder="e.g. 0300-1234567 or Txxx..." required />
-        </div>
-      `, async () => {
-        const title = document.getElementById('m-direct-title').value.trim();
-        const holder = document.getElementById('m-direct-holder').value.trim();
-        const details = document.getElementById('m-direct-details').value.trim();
-        if (!details && !title && !holder) return alert('Please enter account details.');
-        closeAdminModal();
-
-        const now = Date.now();
-        await syncAllCloud();
-        const curDb = loadDB();
-        const target = curDb.deposits.find(x => x.id === depositId);
-        if (!target) return;
-
-        target.status = 'unpaid';
-        target.assignedAccountSnapshot = { title, holder, details, method: target.method };
-        target.assignedAt = now;
-        target.updatedAt = now;
-        saveDB(curDb);
-
-        await cloudPut(`deposits/${depositId}`, target);
-        await pushClientNotif(target.uid, '✅ Account Assigned', `A payment account has been assigned for your $${Number(target.amount).toFixed(2)} (${target.method}) deposit.`, 'win');
-        showToast('Approved & Assigned', `${details || title} assigned to ${target.uid}`, 'win', 'win');
-        renderAdminAll();
-        renderClientAll();
-      }, 'Assign Account & Approve');
-    }
-
-    async function adminAssignAccountToDeposit(depositId, accountId, expiryMinutes = 15) {
-      const now = Date.now();
-      const expiresAt = now + expiryMinutes * 60 * 1000;
-      await syncAllCloud();
-      const db = loadDB();
-      const dep = db.deposits.find(x => x.id === depositId);
-      if (!dep || !canTransitionDeposit(dep.status, 'unpaid')) {
-        return showToast('Invalid Status', 'Is request par account assign nahi ho sakta.', 'loss', 'loss');
-      }
-
-      const accUrl = `${cloudBase()}/merchantAccounts/${accountId}.json`;
-      let acc = (db.merchantAccounts || []).find(m => m.id === accountId);
-      let etag = '*';
-      if (hasCloud()) {
-        try {
-          const accRes = await fetch(accUrl, { method: 'GET', headers: { 'X-Firebase-ETag': 'true' }, cache: 'no-store' });
-          etag = accRes.headers.get('ETag') || '*';
-          const remoteAcc = await accRes.json();
-          if (remoteAcc) acc = remoteAcc;
-        } catch {}
-      }
-
-      if (!acc || (acc.status === 'locked' && acc.assignedToRequestId)) {
-        return showToast('Account Busy', 'Yeh account pehle hi kisi aur user ko assigned hai!', 'loss', 'loss');
-      }
-
-      const lockedAcc = { ...acc, status: 'locked', assignedToRequestId: depositId, lockedUntil: expiresAt, updatedAt: now };
-      if (hasCloud()) {
-        const lockRes = await fetch(accUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'If-Match': etag },
-          body: JSON.stringify(lockedAcc)
-        });
-        if (lockRes.status === 412) {
-          return showToast('Race Condition Blocked', 'Yeh account abhi kisi aur request ko assign ho gaya.', 'loss', 'loss');
-        }
-      }
-
-      dep.status = 'unpaid';
-      dep.assignedAccountId = accountId;
-      dep.assignedAccountSnapshot = { title: acc.title || '', holder: acc.holder || '', details: acc.details || '', method: acc.method || dep.method };
-      dep.assignedAt = now;
-      dep.expiresAt = expiresAt;
-      dep.updatedAt = now;
-      const localAcc = (db.merchantAccounts || []).find(m => m.id === accountId);
-      if (localAcc) Object.assign(localAcc, lockedAcc);
-      saveDB(db);
-      await cloudPut(`deposits/${depositId}`, dep);
-      await pushClientNotif(dep.uid, '✅ Account Assigned', `Deposit #${dep.id} ke liye account assign ho gaya hai. ${expiryMinutes} min mein payment karein.`, 'win');
-      showToast('Account Assigned', `${acc.title || acc.details} assigned to ${dep.uid}`, 'win', 'win');
-      renderAdminAll(); renderClientAll();
-    }
-
-    async function releaseExpiredDeposits() {
-      const db = loadDB();
-      const now = Date.now();
-      let changed = false;
-      for (const dep of (db.deposits || [])) {
-        if (dep.status === 'unpaid' && dep.expiresAt && now > dep.expiresAt) {
-          dep.status = 'expired';
-          dep.updatedAt = now;
-          await cloudPut(`deposits/${dep.id}`, dep);
-          if (dep.assignedAccountId) {
-            const acc = (db.merchantAccounts || []).find(m => m.id === dep.assignedAccountId);
-            if (acc && acc.assignedToRequestId === dep.id) {
-              acc.status = 'available';
-              acc.assignedToRequestId = null;
-              acc.lockedUntil = 0;
-              acc.updatedAt = now;
-              await cloudPut(`merchantAccounts/${acc.id}`, acc);
-            }
-          }
-          changed = true;
-        }
-      }
-      if (changed) { saveDB(db); renderClientAll(); renderAdminAll(); }
-    }
+    function renderClientMerchantAccounts() {}
+    async function cancelActiveDepositRequest() {}
+    async function addMerchantAccount() {}
+    async function removeMerchantAccount() {}
+    function renderAdminMerchantAccounts() {}
+    async function submitDepositRequest() {}
+    async function submitDepositProof() {}
+    function openAssignAccountModal() {}
+    async function adminAssignAccountToDeposit() {}
+    async function releaseExpiredDeposits() {}
 
     let pendingWithdrawQr = '';
     let pendingWithdrawQrName = '';
@@ -3387,14 +2916,14 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 800;
+          const maxW = 640;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingWithdrawQr = canvas.toDataURL('image/jpeg', 0.72);
+          pendingWithdrawQr = canvas.toDataURL('image/jpeg', 0.62);
           if (prev) {
             prev.innerHTML = `<div style="display:inline-flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); padding:6px 8px; border-radius:10px;"><img src="${pendingWithdrawQr}" class="proof-thumb" style="width:84px; height:auto;" onclick="viewProofModal('Withdraw QR Preview', pendingWithdrawQr)" /><button type="button" class="btn-mini" onclick="clearWithdrawQr()">✕</button></div>`;
           }
@@ -3459,14 +2988,14 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 800;
+          const maxW = 640;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingChatPhoto = canvas.toDataURL('image/jpeg', 0.72);
+          pendingChatPhoto = canvas.toDataURL('image/jpeg', 0.62);
           if (prev) {
             prev.innerHTML = `<div style="display:inline-flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); padding:6px 8px; border-radius:10px;"><img src="${pendingChatPhoto}" class="proof-thumb" /><button type="button" class="btn-mini" onclick="clearChatPhoto()">✕</button></div>`;
           }
@@ -3786,6 +3315,7 @@
     }
 
     function switchAdminTab(tab, btn) {
+      if (tab === 'chat' || tab === 'orders') { setTimeout(() => { if (typeof window.syncAllCloud === 'function') window.syncAllCloud(); }, 50); }
       if (tab !== 'user-detail') activeDetailEmail = null;
       ['dash', 'orders', 'deposits', 'withdrawals', 'users', 'user-detail', 'chat'].forEach(t => document.getElementById('atab-' + t).classList.add('hidden'));
       document.getElementById('atab-' + tab).classList.remove('hidden');
@@ -4106,10 +3636,9 @@
         return `<div class="pair-row ${activeChatUid===u.email?'active':''} ${hasUnread?'has-unread':''}" onclick="selectAdminChat('${u.email}')" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
           <div style="min-width:0; flex:1;">
             <strong style="font-size:12px;">${u.name || u.email}</strong>
-            <div style="font-size:11px; color:var(--muted);">${u.email}</div>
-            <div class="chat-preview" style="${hasUnread?'font-weight:600; color:var(--text);':''}">${last}</div>
+            <div class="chat-preview">${last}</div>
           </div>
-          ${hasUnread ? '<span class="unread-dot" title="Unread message"></span>' : ''}
+          ${hasUnread ? '<span class="unread-dot" title="Unread"></span>' : ''}
         </div>`;
       }).join('');
       if (activeChatUid) renderAdminChatBox();
@@ -4369,8 +3898,8 @@
     initCursorImpact(); updateSoundButtons(); route(); fetchPrices();
     setInterval(() => { if (!document.hidden) fetchPrices(); }, 20000);
     setInterval(() => { if (!document.hidden && !document.getElementById('client-app').classList.contains('hidden')) fetchCandles(); }, 120000);
-    setInterval(() => { if (!document.hidden) releaseExpiredDeposits(); }, 30000);
-    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 180000);
+    // releaseExpiredDeposits disabled
+    setInterval(() => { if (!document.hidden) syncAllCloud(); }, 35000);
   </script>
 <script>
     // v5 Instant Client <-> Admin Sync & Trade Nav Guard
@@ -4414,7 +3943,7 @@
         window.syncAllCloud = async function(...args) {
           if (document.hidden) return;
           const now = Date.now();
-          if (now - lastSyncAt < 20000 && !syncInFlight) return;
+          if (now - lastSyncAt < 1500 && !syncInFlight) return;
           if (syncInFlight) { syncQueued = true; return; }
           syncInFlight = true;
           lastSyncAt = now;
@@ -4446,8 +3975,28 @@
       }
 
       function startSSE() {
-        // Disabled SSE stream on /weex.json to prevent massive Firebase Realtime DB bandwidth spikes.
-        return;
+        try {
+          if (typeof hasCloud === 'function' && !hasCloud()) return;
+          if (typeof cloudBase !== 'function' || typeof EventSource === 'undefined') return;
+          if (Array.isArray(sseSource)) { sseSource.forEach(s => { try { s.close(); } catch (_) {} }); }
+          else if (sseSource) { try { sseSource.close(); } catch (_) {} }
+          const paths = ['orders', 'chats', 'notifications', 'clientNotifications'];
+          let sseDebounce = null;
+          const onRemoteEvent = () => {
+            if (document.hidden) return;
+            if (sseDebounce) clearTimeout(sseDebounce);
+            sseDebounce = setTimeout(() => {
+              if (typeof window.syncAllCloud === 'function') window.syncAllCloud();
+            }, 350);
+          };
+          sseSource = paths.map(p => {
+            const es = new EventSource(`${cloudBase()}/${p}.json`);
+            es.addEventListener('put', onRemoteEvent);
+            es.addEventListener('patch', onRemoteEvent);
+            es.onerror = () => {};
+            return es;
+          });
+        } catch (_) {}
       }
 
       document.addEventListener('visibilitychange', () => {
