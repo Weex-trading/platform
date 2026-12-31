@@ -8,7 +8,7 @@ export async function POST(req) {
 
     if (!envEmail || !envPass) {
       return NextResponse.json(
-        { ok: false, error: 'Server admin credentials are not configured.' },
+        { ok: false, error: 'Server admin credentials are not configured in Vercel Environment Variables.' },
         { status: 500 }
       );
     }
