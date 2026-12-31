@@ -1080,46 +1080,28 @@
             <button type="button" class="btn" style="width:100%; max-width:260px; margin-top:6px;" onclick="jumpClientTab('chat')">Go to Chat for Deposit</button>
           </div>
           <div class="card">
-            <h3 style="margin-bottom:10px;">Withdraw Request</h3>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+              <span style="display:grid; place-items:center; width:28px; height:28px; border-radius:8px; background:rgba(213,255,62,0.12); border:1px solid var(--lime-border); color:var(--lime); font-weight:800;">↑</span>
+              <h3 style="margin:0;">Withdraw &amp; Bank Details</h3>
+            </div>
             <div id="w-restrict-banner" class="alert-red hidden">Withdrawals are restricted. Please contact support.</div>
+            <button type="button" class="btn-ghost" onclick="toggleBankDetailBox()" style="width:100%; padding:12px 14px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; margin-bottom:10px;">
+              <span>🏛</span>
+              <span id="w-bank-btn-label">Add Bank Account</span>
+            </button>
+            <div id="w-bank-box" class="hidden" style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:10px;">
+              <input id="w-bank-name" type="text" placeholder="Bank / Wallet Title (e.g. HBL / EasyPaisa / TRC20)" style="margin-bottom:8px; padding:9px 11px; font-size:13px;" />
+              <input id="w-account" type="text" placeholder="Account No. / IBAN / Wallet Address &amp; Holder Name" style="padding:9px 11px; font-size:13px;" />
+            </div>
             <form onsubmit="event.preventDefault(); submitWithdraw();">
-              <div class="field" style="margin-top:0;">
-                <label for="w-country">Country</label>
-                <select id="w-country" onchange="onWithdrawCountryChange()">
-                  <option value="GLOBAL" selected>Global / Crypto</option>
-                  <option value="US">United States</option>
-                  <option value="GB">United Kingdom</option>
-                  <option value="CA">Canada</option>
-                  <option value="AU">Australia</option>
-                  <option value="AE">United Arab Emirates (UAE)</option>
-                  <option value="SA">Saudi Arabia</option>
-                  <option value="PK">Pakistan</option>
-                  <option value="IN">India</option>
-                  <option value="BD">Bangladesh</option>
-                  <option value="MY">Malaysia</option>
-                  <option value="ID">Indonesia</option>
-                  <option value="PH">Philippines</option>
-                  <option value="NG">Nigeria</option>
-                  <option value="ZA">South Africa</option>
-                  <option value="TR">Turkey</option>
-                  <option value="EU">Europe (SEPA)</option>
-                </select>
+              <div style="position:relative;">
+                <input id="w-amount" type="number" min="1" step="0.01" placeholder="Withdraw amount (USD)" required style="padding:13px 54px 13px 14px; border-radius:12px; background:var(--bg);" />
+                <span style="position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:12px; font-weight:700; color:var(--muted); pointer-events:none;">USD</span>
               </div>
-              <div class="field">
-                <label for="w-method">Payment Method</label>
-                <select id="w-method"></select>
-              </div>
-              <div class="field">
-                <label for="w-account">Account / Wallet Details</label>
-                <input id="w-account" type="text" placeholder="Wallet address, IBAN, or Account No. & Holder Name" required />
-              </div>
-              <div class="field">
-                <label for="w-qr">Provide Receiving QR (Optional)</label>
-                <input id="w-qr" type="file" accept="image/*" onchange="handleWithdrawQrChange(this)" />
-                <div id="w-qr-preview" style="margin-top:8px;"></div>
-              </div>
-              <div class="field"><label for="w-amount">Withdraw amount (USD)</label><input id="w-amount" type="number" min="1" step="0.01" placeholder="e.g. 500" required /></div>
-              <button class="btn" id="w-submit-btn" type="submit" style="width:100%; margin-top:12px;">Submit Withdraw Request</button>
+              <button class="btn" id="w-submit-btn" type="submit" style="width:100%; margin-top:12px; padding:13px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                <span>➤</span>
+                <span>Submit Withdraw Request</span>
+              </button>
             </form>
           </div>
         </div>
@@ -2951,7 +2933,6 @@
 
     function renderClientMerchantAccounts() {
       onDepositCountryChange();
-      if (typeof onWithdrawCountryChange === 'function') onWithdrawCountryChange();
       const uid = sessionStorage.getItem('weex_client_email');
       if (!uid) return;
       const db = loadDB();
@@ -3299,69 +3280,25 @@
     let pendingWithdrawQr = '';
     let pendingWithdrawQrName = '';
 
-    function onWithdrawCountryChange() {
-      const c = document.getElementById('w-country')?.value || 'GLOBAL';
-      const sel = document.getElementById('w-method');
-      if (!sel) return;
-      const list = (PAYMENT_COUNTRIES[c] || PAYMENT_COUNTRIES.GLOBAL).methods;
-      sel.innerHTML = list.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
-    }
-
-    function handleWithdrawQrChange(input) {
-      const file = input.files && input.files[0];
-      const prev = document.getElementById('w-qr-preview');
-      pendingWithdrawQr = '';
-      pendingWithdrawQrName = '';
-      if (!file) { if (prev) prev.innerHTML = ''; return; }
-      pendingWithdrawQrName = file.name;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 800;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingWithdrawQr = canvas.toDataURL('image/jpeg', 0.72);
-          if (prev) {
-            prev.innerHTML = `<div style="display:inline-flex; align-items:center; gap:8px; background:var(--card2); border:1px solid var(--border); padding:6px 8px; border-radius:10px;"><img src="${pendingWithdrawQr}" class="proof-thumb" style="width:84px; height:auto;" onclick="viewProofModal('Withdraw QR Preview', pendingWithdrawQr)" /><button type="button" class="btn-mini" onclick="clearWithdrawQr()">✕</button></div>`;
-          }
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearWithdrawQr() {
-      pendingWithdrawQr = '';
-      pendingWithdrawQrName = '';
-      const f = document.getElementById('w-qr'); if (f) f.value = '';
-      const p = document.getElementById('w-qr-preview'); if (p) p.innerHTML = '';
+    function toggleBankDetailBox() {
+      const box = document.getElementById('w-bank-box');
+      if (box) box.classList.toggle('hidden');
     }
 
     async function submitWithdraw() {
       const uid = sessionStorage.getItem('weex_client_email'); await syncAllCloud();
       const db = loadDB(); const u = db.users[uid];
       if (!u || u.withdrawRestricted || u.isFrozen) { playNotifSound('loss'); return alert(u?.restrictionReason || 'Withdrawals are restricted.'); }
-      const country = document.getElementById('w-country')?.value || 'GLOBAL';
-      const methodSel = document.getElementById('w-method');
-      const methodLabel = methodSel?.options[methodSel.selectedIndex]?.text || methodSel?.value || '—';
-      const accountDetails = (document.getElementById('w-account')?.value || '').trim();
+      const bankTitle = (document.getElementById('w-bank-name')?.value || '').trim();
+      const accRaw = (document.getElementById('w-account')?.value || '').trim();
+      const accountDetails = [bankTitle, accRaw].filter(Boolean).join(' — ') || 'Bank Account';
       const amt = +(parseFloat(document.getElementById('w-amount').value) || 0).toFixed(2);
-      if (!accountDetails) { playNotifSound('loss'); return alert('Enter your payment account or wallet details.'); }
       if (amt <= 0 || amt > u.balance) { playNotifSound('loss'); return alert('Enter a valid amount within your available balance.'); }
       const ts = Date.now(); u.balance = +(u.balance - amt).toFixed(2); u.withdrawableBalance = Math.min(u.withdrawableBalance, u.balance); u.updatedAt = ts;
       const wd = {
         id: 'wd-' + ts,
         uid,
-        country,
-        method: methodLabel,
         accountDetails,
-        qrCode: pendingWithdrawQr || '',
-        qrName: pendingWithdrawQrName || '',
         amount: amt,
         status: 'pending',
         reason: '—',
@@ -3372,10 +3309,11 @@
       db.withdrawals.unshift(wd); saveDB(db);
       await cloudPut(`users/${emailKey(uid)}`, u); await cloudPut(`withdrawals/${wd.id}`, wd);
       if (typeof window.notifyInstantUpdate === 'function') window.notifyInstantUpdate('withdraw_request');
-      await pushAdminNotif(`Withdrawal request: ${uid} requested $${amt.toFixed(2)} (${country} · ${methodLabel}).`);
+      await pushAdminNotif(`Withdrawal request: ${uid} requested $${amt.toFixed(2)}.`);
       document.getElementById('w-amount').value = '';
+      if (document.getElementById('w-bank-name')) document.getElementById('w-bank-name').value = '';
       if (document.getElementById('w-account')) document.getElementById('w-account').value = '';
-      clearWithdrawQr();
+      document.getElementById('w-bank-box')?.classList.add('hidden');
       renderClientAll();
       showToast('Withdrawal Submitted', `$${amt.toFixed(2)} withdrawal request is pending.`, 'info', 'trade');
     }
@@ -3705,7 +3643,7 @@
       renderClientMerchantAccounts();
       const dRecentEl = document.getElementById('d-recent'); if (dRecentEl) dRecentEl.innerHTML = '';
       const myWd = db.withdrawals.filter(w => w.uid === uid);
-      document.getElementById('w-recent').innerHTML = myWd.length ? myWd.map(w => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${w.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${w.country || ''} ${w.method ? '· '+w.method : ''} · ${w.date}</span>${w.accountDetails ? `<div style="font-size:11px; color:var(--muted);">${w.accountDetails}</div>` : ''}${w.qrCode ? `<div><img src="${w.qrCode}" class="proof-thumb" style="margin-top:4px;" onclick="viewProofModal('Withdraw QR', ${JSON.stringify(w.qrCode)})" /></div>` : ''}<div style="font-size:12px; color:var(--red);">${w.reason !== '—' ? 'Reason: '+w.reason : ''}</div></div><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></div>`).join('') : '<div style="color:var(--muted);">No withdrawals yet.</div>';
+      document.getElementById('w-recent').innerHTML = myWd.length ? myWd.map(w => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border);"><div><strong>$${w.amount.toLocaleString()}</strong> <span style="color:var(--muted); font-size:12px;">${w.country || ''} ${w.method ? '· '+w.method : ''} · ${w.date}</span>${w.accountDetails ? `<div style="font-size:11px; color:var(--muted);">${w.accountDetails}</div>` : ''}<div style="font-size:12px; color:var(--red);">${w.reason !== '—' ? 'Reason: '+w.reason : ''}</div></div><span class="pill ${w.status==='approved'?'pill-green':w.status==='rejected'?'pill-red':'pill-yellow'}">${w.status}</span></div>`).join('') : '<div style="color:var(--muted);">No withdrawals yet.</div>';
       renderClientChat();
     }
 
